@@ -31,6 +31,21 @@ function emptyValleyLevels() {
   return Object.fromEntries(valleyItems.map(({ id }) => [id, 0]));
 }
 
+function valleyStage(id, level, branch) {
+  const item = valleyItems.find((entry) => entry.id === id);
+  if (id === "wheel" && branch) return (branch === "cart"
+    ? ["Drewniany krążek", "Ręczny wózek", "Wózek gotowy do drogi"]
+    : ["Drewniany krążek", "Koło wodne", "Napęd kolejki"])[level - 1];
+  if (branch === "cart" && id === "rope") return ["Zwój", "Liny mostu", "Zabezpieczony ładunek"][level - 1];
+  if (branch === "cart" && id === "cloth") return ["Złożona tkanina", "Osłonięte miejsce pakowania", "Poczta z wózkiem"][level - 1];
+  return item.stages[level - 1];
+}
+
+function valleyGrowthRule(item, level, branch) {
+  return item.id === "wheel" && level === 2 && branch === "cart"
+    ? { age: 2, needs: { seeds: 2, cloth: 2 } } : item.growth[level - 1];
+}
+
 function advanceValley(levels, placed, turn, branch = "") {
   const next = { ...levels }, changes = [];
   let mode = branch;
@@ -40,8 +55,7 @@ function advanceValley(levels, placed, turn, branch = "") {
         !canalPending) mode = next.water >= 2 ? "water" : "cart";
     const wave = valleyItems.filter((item) => {
       if (!next[item.id] || item.id === "wheel" && !mode) return false;
-      const rule = item.id === "wheel" && next.wheel === 2 && mode === "cart"
-        ? { age: 2, needs: { seeds: 2, cloth: 2 } } : item.growth[next[item.id] - 1];
+      const rule = valleyGrowthRule(item, next[item.id], mode);
       return rule && turn - placed[item.id] >= rule.age &&
         Object.entries(rule.needs).every(([id, level]) => next[id] >= level);
     }).map(({ id }) => ({ id, level: next[id] + 1 }));
@@ -84,6 +98,7 @@ const valley = (() => {
   let rotor = 0;
   let lastFrame = 0;
   let stepSerial = 0;
+  let lastChoice;
   const node = (id) => document.getElementById(`v-${id}`);
   const smooth = (t) => t * t * (3 - 2 * t);
   const mix = (a, b, t) => a.map((n, i) => n + (b[i] - n) * t);
@@ -291,7 +306,7 @@ const valley = (() => {
       sound(level === 3 ? "island2-max" : "island2-level");
       const button = element(`valley-pick-${id}`);
       button.classList.add("upgrading");
-      return { label: "upgrade", text: `${valleyItems.find((item) => item.id === id).name}: ${valleyItems.find((item) => item.id === id).stages[level - 1]}.`,
+      return { label: "upgrade", text: `${valleyItems.find((item) => item.id === id).name}: ${valleyStage(id, level, state.branch)}.`,
         duration: 650, update(t) {
         const focus = { shovel: level === 2 ? [250, 300] : [170, 424], water: [191, 270],
           timber: level === 2 ? [383, 297] : [345, 297], wheel: state.branch === "water" ? [291, 327] : [287, 343],
@@ -314,7 +329,7 @@ const valley = (() => {
   }
   function placement(id) {
     const item = valleyItems.find((entry) => entry.id === id), role = roles[id], rest = rests[id];
-    add("place", `${item.name} trafia na dolny taras.`, 400, (t) => {
+    add("place", `${item.name} ${id === "timber" || id === "seeds" ? "trafiają" : "trafia"} na dolny taras.`, 400, (t) => {
       show(`prop-${id}`, true);
       position(`prop-${id}`, [rest[0], rest[1] - (1 - smooth(t)) * 55], rest[1]);
     }, () => { visual[id] = 1; sound("island-place"); render(); });
@@ -330,7 +345,11 @@ const valley = (() => {
       walk(role, points.garden, "Zasiew powstanie na suchym brzegu, nie w kanale.");
       build("bed", role, "Mieszkaniec przygotowuje ziemię i sieje między bruzdami.", 1000);
       put(role, "prop-seeds", [133, 345], "Woreczek z resztą nasion spoczywa obok grządki.");
-      add("sown", "Teraz przyda się nawodnienie.", 150, () => {}, () => { built.bed = true; });
+      add("sown", state.levels.water < 2 ? "Do kiełkowania potrzebny będzie dopływ wody."
+        : state.order.length === valleyItems.length
+          ? "To ostatnia tura — nasiona nie zdążą wykiełkować. Następnym razem posiej je wcześniej."
+          : "Woda już dociera do grządki. Nasiona potrzebują kolejnej tury, by wykiełkować.",
+      150, () => {}, () => { built.bed = true; });
     } else if (id === "timber") {
       take(role, "prop-timber", "Deski trzeba najpierw przenieść do warsztatu.");
       walk(role, points.bench, "Mieszkaniec niesie drewno obiema dłońmi.");
@@ -416,7 +435,7 @@ const valley = (() => {
       walk(role, points.greenhouse, "Niesie szkło przez most do ram na słonecznym tarasie.");
       put(role, "prop-glass", [504, 267], "Tafle opierają się o podstawę szklarni.", true);
       add("show-glass", "Ramy czekają na ostatnie tafle.", 100, () => {}, () => { visual.glass = 2; render(); });
-      build("greenhouse", role, "Tafle wypełniają ramy. Widać dach, boki i grubość podstawy.", 1500);
+      build("greenhouse", role, "Tafle wypełniają ramy. Szklarnia osłoni młode rośliny.", 1500);
       add("glass-ready", "Szklarnia jest gotowa.", 100, () => {}, () => { built.greenhouse = true; });
     } else if (id === "rope" && level === 3) {
       walk(role, points.station, state.branch === "water" ? "Napęd może teraz poruszać pętlą liny."
@@ -436,7 +455,7 @@ const valley = (() => {
         add("show-awning", "Powstanie osłona dla ogrodników i ładunku.", 100, () => {}, () => { visual.cloth = 2; render(); });
         build("awning", role, "Rozciąga płótno na drewnianych słupkach przy ogrodzie.", 1000);
       } else work(role, "Przywiązuje osłonę do gotowej stacji. Reszta płótna osłoni kosz.", 1000);
-      add("cloth-ready", "Materiał ma teraz podpory zamiast unosić się nad ziemią.", 100, () => {}, () => { built.cloth = true; });
+      add("cloth-ready", "Osłona jest gotowa.", 100, () => {}, () => { built.cloth = true; });
     } else if (id === "seeds") {
       walk(role, points.garden, level === 2 ? "Woda dotarła do korzeni." : "Ogród dostaje wodę, czas i miejsce dla nowych sadzonek.");
       work(role, level === 2 ? "Ogrodnik dogląda pierwszych kiełków." : "Kwiaty się otwierają. Do woreczka trafiają nowe nasiona.", 1300,
@@ -510,73 +529,110 @@ const valley = (() => {
         update(t) { position("parcel", mix(from, carriedPoint(receiver, "parcel"), smooth(t)), actors[receiver].point[1] + .5); },
         finish() { parcelOwner = receiver; pose(receiver, "offer"); } };
     });
-    walk(receiver, points.greenhouse, "Ostatni odcinek przesyłka pokonuje w dłoniach, nie sama w powietrzu.");
+    walk(receiver, points.greenhouse, "Mieszkaniec zanosi nasiona do szklarni.");
     add("parcel-deliver", "Nasiona spoczywają na podstawie szklarni. Dostawa dotarła.", 450, (t) => {
       const from = carriedPoint(receiver, "parcel");
       position("parcel", mix(from, [493, 269], smooth(t)), 277);
     }, () => { parcelOwner = ""; position("parcel", [493, 269], 277); pose(receiver); });
     add("delivered", "Pierwsza przesyłka dotarła!", 250, () => {}, () => { built.delivered = true; });
   }
-  function render() {
+  function render(preserveFrame = false) {
     if (!state) return;
     const scene = element("island-scene");
     scene.dataset.live = String(animated());
     scene.dataset.branch = state.branch || "undecided";
     scene.dataset.busy = String(state.busy);
     element("island").classList.toggle("is-finished", state.finished);
-    show("meadow", visual.water >= 2);
-    show("source", visual.water >= 2);
-    show("sluice", built.sluice);
-    show("far-meadow", visual.glass >= 3);
-    const grass = visual.seeds >= 3 ? 420 : visual.seeds >= 2 ? 210 : visual.water >= 2 ? 95 : 0;
-    node("grass-radius").setAttribute("rx", grass);
-    node("grass-radius").setAttribute("ry", grass * .45);
-    show("channel", built.channel);
-    show("fall", built.channel);
-    show("workshop", built.workshop);
-    show("stairs", built.stairs);
-    show("tunnel", built.tunnel);
-    show("bed", built.bed);
-    show("bridge", built.bridge);
-    show("bridge-ropes", built.ropes);
-    show("wheel", built.wheel && state.branch === "water");
-    show("cart", built.wheel && state.branch === "cart");
-    show("station", built.stations);
-    show("remote", built.stations);
-    show("greenhouse", built.greenhouse);
-    show("cable", built.transport && state.branch === "water");
-    show("gondola", built.transport && state.branch === "water");
-    show("awning", built.cloth && state.branch === "cart");
-    show("car-roof", built.cloth);
-    show("drive-belt", visual.wheel >= 3);
-    document.querySelectorAll("#island-scene .v-stage").forEach((part) => {
-      part.style.display = visual[part.dataset.item] >= +part.dataset.level ? "" : "none";
-    });
-    if (visual.seeds >= 3) document.querySelectorAll(".v-sprout").forEach((part) => { part.style.display = "none"; });
+    if (!preserveFrame) {
+      show("meadow", visual.water >= 2);
+      show("source", visual.water >= 2);
+      show("sluice", built.sluice);
+      show("far-meadow", visual.glass >= 3);
+      const grass = visual.seeds >= 3 ? 420 : visual.seeds >= 2 ? 210 : visual.water >= 2 ? 95 : 0;
+      node("grass-radius").setAttribute("rx", grass);
+      node("grass-radius").setAttribute("ry", grass * .45);
+      show("channel", built.channel);
+      show("fall", built.channel);
+      show("workshop", built.workshop);
+      show("stairs", built.stairs);
+      show("tunnel", built.tunnel);
+      show("bed", built.bed);
+      show("bridge", built.bridge);
+      show("bridge-ropes", built.ropes);
+      show("wheel", built.wheel && state.branch === "water");
+      show("cart", built.wheel && state.branch === "cart");
+      show("station", built.stations);
+      show("remote", built.stations);
+      show("greenhouse", built.greenhouse);
+      show("cable", built.transport && state.branch === "water");
+      show("gondola", built.transport && state.branch === "water");
+      show("awning", built.cloth && state.branch === "cart");
+      show("car-roof", built.cloth);
+      show("drive-belt", visual.wheel >= 3);
+      document.querySelectorAll("#island-scene .v-stage").forEach((part) => {
+        part.style.display = visual[part.dataset.item] >= +part.dataset.level ? "" : "none";
+      });
+      if (visual.seeds >= 3) document.querySelectorAll(".v-sprout").forEach((part) => { part.style.display = "none"; });
+    }
     element("island-count").textContent = `${state.order.length} / ${valleyItems.length}`;
     element("island-level-count").textContent = `${valleyItems.filter(({ id }) => visual[id] === 3).length} MAX`;
     element("island-controls").setAttribute("aria-busy", String(state.busy));
-    element("island-skip").hidden = !state.busy;
+    element("island-skip").disabled = !state.busy;
     element("island-motion").setAttribute("aria-pressed", String(paused));
     element("island-motion").textContent = paused ? "Wznów animacje" : "Pauza animacji";
     valleyItems.forEach((item) => {
       const button = element(`valley-pick-${item.id}`), level = visual[item.id];
-      button.disabled = state.busy;
+      button.setAttribute("aria-disabled", String(state.busy || paused));
       button.classList.toggle("placed", level > 0);
       button.classList.toggle("maxed", level === 3);
       button.querySelector("small").textContent = level === 3 ? "MAX" : level ? `0${level}` : "Dodaj";
-      button.setAttribute("aria-label", level ? `${item.name}: ${item.stages[level - 1]}. Obejrzyj.` : `Dodaj: ${item.name}`);
+      button.setAttribute("aria-label", level ? `${item.name}: ${valleyStage(item.id, level, state.branch)}. Obejrzyj.` : `Dodaj: ${item.name}`);
     });
     node("description").textContent = `Dolina. ${state.order.length} z 8 przedmiotów. ` +
-      valleyItems.filter(({ id }) => visual[id]).map((item) => `${item.name}: ${item.stages[visual[item.id] - 1]}`).join(". ");
-    sort();
+      valleyItems.filter(({ id }) => visual[id]).map((item) => `${item.name}: ${valleyStage(item.id, visual[item.id], state.branch)}`).join(". ");
+    if (!preserveFrame) sort();
     if (!element("island").hidden) setIslandMusicStage(visual.seeds >= 3 ? 2 : visual.water >= 2 ? 1 : 0);
   }
   function idle() {
     Object.keys(actors).forEach((role) => pose(role));
     sort();
   }
+  function nextHint(item, level) {
+    const rule = valleyGrowthRule(item, level, state.branch);
+    if (!rule) return "Ten przedmiot osiągnął najwyższy etap.";
+    const missing = Object.entries(rule.needs).filter(([id, minimum]) => state.levels[id] < minimum);
+    const hints = [];
+    if (missing.length) hints.push(`Do kolejnego etapu brakuje: ${missing.map(([id, minimum]) =>
+      `${valleyItems.find((entry) => entry.id === id).name} — «${valleyStage(id, minimum, state.branch)}»`).join("; ")}.`);
+    const remaining = rule.age - (state.order.length - state.placed[item.id]);
+    if (remaining > 0) hints.push(state.finished
+      ? "W następnej próbie dodaj ten przedmiot wcześniej — zabrakło tur na jego rozwój."
+      : `Potrzeba jeszcze ${remaining === 1 ? "jednej tury" : `${remaining} tur`} rozwoju. Nową turę daje dodanie nowego przedmiotu.`);
+    if (state.finished && missing.some(([id]) => id === "seeds")) {
+      hints.push("Posiej nasiona wcześniej i zadbaj o nawodnienie, aby ogród zdążył się rozwinąć.");
+    }
+    return hints.join(" ") || "Warunki do dalszego rozwoju są gotowe.";
+  }
+  function outcome() {
+    if (built.delivered) {
+      const full = state.branch === "water" && Object.values(state.levels).every((level) => level === 3);
+      return { full, title: full ? "Poczta kwiatowa nad wąwozem!" : "Pierwsza przesyłka ogrodników!",
+        text: state.branch === "water" ? "Woda porusza kolejką, a ogród dzieli się nasionami."
+          : "Przesyłka dotarła ręcznym wózkiem. Dolina znalazła inną drogę!" };
+    }
+    if (state.levels.seeds < 2) return { title: "Poczta czeka na ogród",
+      text: state.levels.water >= 2
+        ? "Nasiona nie zdążyły wykiełkować. W następnej próbie posiej je wcześniej."
+        : "Nasiona potrzebują dopływu wody. Przygotuj go wcześniej, łącząc wodę i łopatę." };
+    if (!state.branch) return { title: "Pomysł na transport",
+      text: "Krążek trafił do doliny zbyt późno na przebudowę. Dodaj go wcześniej, by powstał wózek albo koło wodne." };
+    return { title: state.branch === "cart" ? "Wózek czeka na przygotowanie" : "Niedokończona poczta",
+      text: state.branch === "cart"
+        ? "Ogród jest gotowy, ale wózek potrzebuje jeszcze przygotowania. Sprawdź brakujące etapy krążka poniżej."
+        : "Ogród jest gotowy, ale kolejka jeszcze nie. Sprawdź brakujące etapy desek i liny poniżej." };
+  }
   function finish() {
+    const returnToChoice = document.activeElement === element("island-skip");
     state.busy = false;
     skipping = false;
     current = undefined;
@@ -584,29 +640,22 @@ const valley = (() => {
     idle();
     if (state.order.length === valleyItems.length) {
       state.finished = true;
-      const full = built.delivered && state.branch === "water" && Object.values(state.levels).every((level) => level === 3);
-      const title = built.delivered ? full ? "Poczta kwiatowa nad wąwozem!" : "Pierwsza przesyłka ogrodników!"
-        : visual.seeds >= 2 ? "Ogród pod chmurami" : "Mała pracownia nad wąwozem";
-      element("island-result-title").textContent = title;
-      element("island-result-score").textContent = built.delivered
-        ? state.branch === "water" ? "Woda porusza kolejką, a ogród dzieli się nasionami." : "Zamiast kolejki powstała poczta z ręcznym wózkiem."
-        : "Nie wszystko zostało połączone. Inna kolejność otworzy inne możliwości.";
+      const result = outcome();
+      element("island-result-title").textContent = result.title;
+      element("island-result-score").textContent = result.text;
       element("island-build-order").textContent = state.order.map((id) => valleyItems.find((item) => item.id === id).name).join(" → ");
       element("island-results").hidden = false;
       element("island-learning").replaceChildren();
       valleyItems.forEach((item) => {
         const details = document.createElement("details"), summary = document.createElement("summary"), text = document.createElement("p");
         const level = visual[item.id];
-        summary.textContent = `${item.name} · ${level}/3 — ${item.stages[level - 1]}`;
+        summary.textContent = `${item.name} · ${level}/3 — ${valleyStage(item.id, level, state.branch)}`;
         text.textContent = item.explanation;
         details.append(summary, text);
-        const rule = item.id === "wheel" && state.branch === "cart" && level === 2
-          ? { needs: { seeds: 2, cloth: 2 } } : item.growth[level - 1];
+        const rule = valleyGrowthRule(item, level, state.branch);
         if (rule) {
-          const hint = document.createElement("p"), missing = Object.entries(rule.needs)
-            .filter(([id, min]) => state.levels[id] < min).map(([id]) => valleyItems.find((entry) => entry.id === id).name);
-          hint.textContent = missing.length ? `Do kolejnego etapu potrzebne były: ${missing.join(", ")}.`
-            : "Warunki są gotowe, ale przedmiot trafił do doliny zbyt późno na dalszy rozwój.";
+          const hint = document.createElement("p");
+          hint.textContent = nextHint(item, level);
           details.append(hint);
         }
         for (const id of item.sources) {
@@ -617,16 +666,39 @@ const valley = (() => {
         }
         element("island-learning").append(details);
       });
-      element("island-result-title").focus({ preventScroll: true });
-      if (!document.hidden && !element("island").hidden) playSound(full ? "complete" : "finish");
+      if (!document.hidden && !element("island").hidden) playSound(result.full ? "complete" : "finish");
     }
     render();
     element("island-status").textContent = state.finished ? built.delivered ? "Dostawa dotarła. Dolina odpoczywa."
-      : "Każda kolejność zostawia własną dolinę. Spróbuj połączyć ogród z drugim tarasem."
+      : outcome().text
       : "Co dodasz teraz? Dotknij użytego przedmiotu, aby obejrzeć jego etap.";
+    if (!element("island").hidden && !document.hidden) {
+      if (state.finished) {
+        element("island-result-title").focus({ preventScroll: true });
+        element("island-result-title").scrollIntoView({ block: "start", behavior: "instant" });
+      } else if (returnToChoice) {
+        const next = valleyItems.find(({ id }) => !state.levels[id]);
+        (next ? element(`valley-pick-${next.id}`) : lastChoice)?.focus({ preventScroll: true });
+      }
+    }
     startAmbient();
   }
+  function runCurrent() {
+    const token = generation, start = performance.now(), step = current, elapsed = step.elapsed || 0;
+    const tick = (now) => {
+      if (token !== generation || paused) return;
+      const t = Math.min(1, (elapsed + now - start) / step.duration);
+      step.progress = t;
+      step.update(t);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else {
+        frame = undefined; step.finish?.(); current = undefined; pump();
+      }
+    };
+    frame = requestAnimationFrame(tick);
+  }
   function pump() {
+    if (paused && !skipping) return;
     while (queue.length) {
       const factory = queue.shift();
       current = factory();
@@ -634,18 +706,8 @@ const valley = (() => {
       element("island-scene").dataset.phase = current.label;
       element("island-status").textContent = current.text;
       if (animated()) {
-        const token = generation, start = performance.now(), step = current;
-        step.update(0);
-        const tick = (now) => {
-          if (token !== generation) return;
-          const t = Math.min(1, (now - start) / step.duration);
-          step.update(t);
-          if (t < 1) frame = requestAnimationFrame(tick);
-          else {
-            frame = undefined; step.finish?.(); current = undefined; pump();
-          }
-        };
-        frame = requestAnimationFrame(tick);
+        current.update(0);
+        runCurrent();
         return;
       }
       current.update(1); current.finish?.(); current = undefined;
@@ -654,6 +716,7 @@ const valley = (() => {
   }
   function settle() {
     if (!state?.busy) return;
+    paused = false;
     generation++;
     cancelAnimationFrame(frame); frame = undefined;
     skipping = true;
@@ -686,7 +749,7 @@ const valley = (() => {
     built = { channel: false, bed: false, workshop: false, stairs: false, tunnel: false,
       bridge: false, wheel: false, ropes: false, stations: false, greenhouse: false, cloth: false,
       transport: false, delivered: false, carAtFar: false, cartAtFar: false };
-    parcelOwner = ""; rotor = 0; skipping = false;
+    parcelOwner = ""; rotor = 0; skipping = false; paused = false; lastChoice = undefined;
     const world = node("world");
     if (node("parcel").parentNode !== world) world.append(node("parcel"));
     node("parcel").replaceChildren(make("use", { href: "#v-token-seeds" }));
@@ -707,18 +770,22 @@ const valley = (() => {
     showScreen("island");
     render();
     element("island-scene").dataset.phase = "idle";
-    element("island-status").textContent = "Osiem drobiazgów i dwa brzegi. Od czego zaczną mieszkańcy?";
+    element("island-status").textContent = "Dostarcz nasiona na drugi taras. Wybierz pierwszy przedmiot.";
     element("island-title").focus({ preventScroll: true });
   }
   function pick(id) {
-    if (element("island").hidden || state.busy) return;
+    if (element("island").hidden || state.busy || paused) return;
     const item = valleyItems.find((entry) => entry.id === id);
     if (!item) { notifyCourse("Nie rozpoznano przedmiotu doliny."); return; }
     if (state.levels[id]) {
-      element("island-status").textContent = `${item.name}: ${item.stages[visual[id] - 1]}. ${item.explanation}`;
+      const choice = item.id === "wheel" && state.branch ? state.branch === "cart"
+        ? "Przy budowie nie było nurtu, więc powstał wózek. Późniejsze nawodnienie nie zmieni jego roli."
+        : "Przy budowie był gotowy nurt, więc powstało koło wodne." : "";
+      element("island-status").textContent = `${item.name} · etap ${visual[id]}/3: ${valleyStage(id, visual[id], state.branch)}. ${choice} ${nextHint(item, visual[id])}`.trim();
       playSound("click"); return;
     }
     if (state.finished) return;
+    lastChoice = element(`valley-pick-${id}`);
     startAmbient();
     state.order.push(id); state.placed[id] = state.order.length;
     const result = advanceValley({ ...state.levels, [id]: 1 }, state.placed, state.order.length, state.branch);
@@ -750,8 +817,19 @@ const valley = (() => {
   element("island-skip").addEventListener("click", settle);
   element("island-motion").addEventListener("click", () => {
     paused = !paused;
-    if (paused) settle();
-    render(); startAmbient();
+    if (paused) {
+      generation++;
+      cancelAnimationFrame(frame); frame = undefined;
+      cancelAnimationFrame(ambient); ambient = undefined; lastFrame = 0;
+      if (current) current.elapsed = (current.progress || 0) * current.duration;
+      element("island-status").textContent = "Pauza. Wznów animacje, aby kontynuować.";
+    } else {
+      element("island-status").textContent = current?.text || (state.finished ? outcome().text
+        : "Wybierz kolejny przedmiot. Każdy nowy wybór to tura rozwoju.");
+      if (current) runCurrent();
+      else if (queue.length) pump();
+    }
+    render(true); startAmbient();
   });
   element("island-exit").addEventListener("click", () => {
     settle(); stop(); showScreen("welcome"); element("island-scene").dataset.live = "false";
@@ -760,12 +838,12 @@ const valley = (() => {
   motionPreference.addEventListener("change", () => {
     if (!state) return;
     if (motionPreference.matches) settle();
-    render(); startAmbient();
+    render(paused); startAmbient();
   });
   document.addEventListener("visibilitychange", () => {
     if (!state) return;
-    if (document.hidden) settle();
-    render(); startAmbient();
+    if (document.hidden && !paused) settle();
+    render(paused); startAmbient();
   });
   document.addEventListener("iskra-screen-change", () => {
     if (!state) return;
