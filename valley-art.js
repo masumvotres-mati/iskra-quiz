@@ -46,16 +46,120 @@ const valleyArt = (() => {
     <g fill="${color}"><ellipse cy="-26" rx="5" ry="8"/><ellipse cx="-7" cy="-21" rx="8" ry="5" transform="rotate(25 -7 -21)"/>
       <ellipse cx="7" cy="-21" rx="8" ry="5" transform="rotate(-25 7 -21)"/><ellipse cy="-17" rx="7" ry="5"/></g>
     <circle cy="-22" r="4" fill="#ffdf87"/>`;
+  const arch = (x, y, width, height, depth = 8, side = -1) =>
+    `<g transform="matrix(1 ${side * slope} 0 1 ${x} ${y})">
+    <path d="M${-width / 2} 0V${-height + width / 2}a${width / 2} ${width / 2} 0 0 1 ${width} 0V0Z" fill="#5e4d39"/>
+    <path d="M${-width / 2 + depth} ${-depth * slope}V${-height + width / 2}
+    a${width / 2 - depth} ${width / 2 - depth} 0 0 1 ${width - depth * 2} 0V${-depth * slope}Z" fill="#89704e"/>
+    <path d="M${-width / 2} 0H${width / 2}l${depth}-${depth * slope}H${-width / 2 + depth}Z" fill="#d2bb91"/></g>`;
+  const dome = (width = 38) => `<ellipse cy="0" rx="${width}" ry="${width * .45}" fill="#9cbaa4"/>
+    <path d="M${-width} 0C${-width - 1} ${-width * 1.65} ${width + 1} ${-width * 1.65} ${width} 0
+      Q0 ${width * .86} ${-width} 0Z" fill="url(#v-glass)" opacity=".84"/>
+    <path d="M${-width} 0Q0 ${width * .9} ${width} 0" fill="none" stroke="#77b8b6" stroke-width="2.2"/>
+    <path d="M${-width * .7} ${-width * .28}Q${-width * .72} ${-width * .9} ${-width * .18} ${-width * 1.02}"
+      fill="none" stroke="#e9fff0" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cy="1.5" rx="${width + 2}" ry="${width * .45}" fill="none" stroke="#d7c698" stroke-width="3"/>`;
+  const mole = `<ellipse cy="1" rx="14" ry="5" fill="#66563e" opacity=".2"/>
+    <path d="M-17 0Q-25-15-10-25 8-34 18-13L22-5Q11 7-17 0Z" fill="url(#v-mole-skin)"/>
+    <ellipse cx="9" cy="-19" rx="9" ry="10" fill="#c1bba4"/>
+    <ellipse cx="19" cy="-15" rx="5" ry="3" fill="#e2b9a2"/><circle cx="11" cy="-22" r="1.6" fill="#575348"/>
+    <path d="m-16-2 9-5 5 7m9-2 8-6 6 6" fill="#ded6bd"/>`;
+  const tree = `<ellipse cy="3" rx="32" ry="12" fill="#557747" opacity=".18"/>
+    <path d="M-9 4Q-4-26-10-48L-19-65-9-67 1-47 10-66 16-61 8-34Q4-11 13 3Z" fill="url(#v-bark)"/>
+    <path d="M-5-41Q1-22-2-2" fill="none" stroke="#e6c58e" stroke-width="2.2"/>
+    <g fill="url(#v-leaf-ball)"><ellipse cx="-19" cy="-64" rx="24" ry="22"/>
+      <ellipse cx="19" cy="-68" rx="25" ry="24"/><ellipse cy="-84" rx="27" ry="25"/></g>
+    <path d="M-30-73Q-28-86-15-83M-9-95q8-10 18-3" fill="none" stroke="#c5e691" stroke-width="3" stroke-linecap="round"/>`;
+  const earth = (() => {
+    const left = (x, depth) => [x, 318 + (x - 54) * slope + depth];
+    const right = (x, depth) => [x, 398 - (x - 232) * slope + depth];
+    const patch = (points, color) => `<path d="${path(points)}" fill="${color}"/>`;
+    const rooms = `<g data-valley="shovel" data-level="1" data-reveal="cut">
+      ${patch([right(248, 25), right(396, 25), right(396, 122), right(248, 122)], "#70583e")}
+      ${patch([right(259, 22), right(402, 22), right(402, 115), right(259, 115)], "#997b54")}
+      ${arch(270, 502, 32, 63)}${arch(355, 464, 58, 70)}
+      ${patch([right(248, 122), right(396, 122), right(409, 116), right(261, 116)], "#e0c49a")}
+      ${Array.from({ length: 14 }, (_, i) => {
+        const x = 373 - i * 7.7, p = right(x, 30 + i * 5.2);
+        return board(p, [p[0] - 4.5, p[1] + 1], 17, 4, true);
+      }).join("")}
+    </g><g data-valley="shovel" data-level="2" data-reveal="cut">
+      ${arch(267, 428, 28, 36)}${arch(385, 388, 24, 35)}
+      ${[267, 325, 386].map((x) => { const p = right(x, 119); return box(...p, 4, 4, 65); }).join("")}
+      ${board(right(254, 67), right(396, 67), 12, 4)}
+    </g><g data-valley="shovel" data-level="3" data-reveal="cut">
+      ${arch(295, 489, 40, 30)}
+      <path d="M282 483Q302 493 321 478" fill="none" stroke="#76bce6" stroke-width="7"/>
+      ${box(341, 451, 15, 11, 12, ["#e6c88f", "#c5a06a", "#a57f4e"])}
+    </g>`;
+    const gardens = [0, 1, 2].map((row) => {
+      const depth = 26 + row * 37, a = left(65, depth), b = left(221, depth);
+      const inner = (p) => [p[0] + 14, p[1] - 6.3];
+      return `<g data-valley="seeds" data-level="1" data-reveal="cut">
+        ${patch([[a[0], a[1] - 27], [b[0], b[1] - 27], b, a], row % 2 ? "#99784d" : "#a58658")}
+        ${patch([a, b, inner(b), inner(a)], "#b9a16f")}
+        ${patch([a, b, [b[0], b[1] + 4], [a[0], a[1] + 4]], "#8e754e")}
+      </g><g data-valley="seeds" data-level="2">
+        ${patch([a, b, inner(b), inner(a)], "#8ebd65")}
+        ${[87, 124, 160, 197].map((x, i) => {
+          const p = left(x, depth - 3);
+          return `<g transform="translate(${p.join(" ")}) scale(.46)">${flower(i % 2 ? "#e5cb7c" : "#94bf72")}</g>`;
+        }).join("")}
+      </g><g data-valley="seeds" data-level="3">
+        ${[101, 146, 188].map((x, i) => {
+          const p = left(x, depth - 4);
+          return `<g transform="translate(${p.join(" ")}) scale(.55)">${flower(i % 2 ? "#eaa27f" : "#f5d485")}</g>`;
+        }).join("")}
+      </g>`;
+    }).join("");
+    const roots = `<g data-valley="timber" data-level="1">
+      <path d="M111 320Q99 352 115 380T101 449M111 333Q138 364 160 382T193 451"
+        fill="none" stroke="#a57f50" stroke-width="10" stroke-linecap="round"/>
+      <path d="M109 320Q97 352 113 380T99 449M109 333Q136 364 158 382T191 451"
+        fill="none" stroke="#d4b481" stroke-width="5" stroke-linecap="round"/>
+    </g><g data-valley="timber" data-level="3">
+      ${[[101, 449], [193, 451]].map(([x, y]) =>
+        `<ellipse cx="${x}" cy="${y}" rx="16" ry="9" fill="#88b765"/><ellipse cx="${x - 3}" cy="${y - 3}" rx="12" ry="7" fill="#b0d780"/>`).join("")}
+    </g>`;
+    const port = `<g data-valley="rope" data-level="1" data-reveal="cut">
+      <path d="M495 307 571 273V433L501 470Z" fill="#806646"/>
+      ${Array.from({ length: 26 }, (_, i) => {
+        const phase = i / 25, x = phase < .5 ? 562 - phase * 110 : 507 + (phase - .5) * 112;
+        const y = 282 + phase * 168;
+        return board([x, y], [x - 2, y + 3], 18, 5, true);
+      }).join("")}
+      ${box(535, 464, 21, 17, 7, ["#dbc49b", "#ba9b6d", "#9d8057"])}
+    </g><g data-valley="glass" data-level="2" data-reveal="cut">
+      ${arch(429, 430, 97, 128, 10, 1)}
+      <g transform="matrix(1 ${slope} 0 1 429 404)">
+        <path d="M-39 4H39V8H-39Z" fill="#ad8e61"/><path d="M-39 4H39L48-1H-30Z" fill="#dfc798"/>
+        <path d="M-34 8H-30V26H-34Zm64 0H34V26H30Z" fill="#ba9968"/>
+        <path d="M-36 4V-39H-33V4Zm69 0V-39H36V4Z" fill="#dfc492"/>
+      </g>
+    </g><g data-valley="glass" data-level="3" data-requires="water:2,wheel:3,rope:2"
+      transform="matrix(1 ${slope} 0 1 429 404)">
+      <ellipse cy="-2" rx="29" ry="7" fill="#8cbdb8"/>
+      <ellipse cy="-3" rx="26" ry="5.5" fill="url(#v-water-texture)"/>
+      <path d="M-17-2q8 3 16 0m8-1 10 1" fill="none" stroke="#d4f4fa" stroke-width="1"/>
+    </g><g data-valley="cloth" data-level="3" transform="matrix(1 ${slope} 0 1 429 404)">
+      <path d="M-41-39Q0-65 41-39L40-29Q0-47-40-29Z" fill="url(#v-sail-material)"/>
+      <path d="M-41-39Q0-52 41-39Q0-33-41-39Z" fill="#f7c7a6"/>
+    </g>`;
+    return rooms + gardens + roots + port;
+  })();
   const token = {
-    shovel: `<path d="M-1-26H2V-4H-1Z" fill="#bd925a"/><path d="M-6-4H7L5 5Q0 12-5 5Z" fill="#adc4b7"/><path d="M-3-3H0V8Q-4 5-3-3Z" fill="#dce8d6"/><path d="M-5-35H5V-26H-5ZM-2-32V-28H2V-32Z" fill="#d5b17b" fill-rule="evenodd"/>`,
-    water: `<path d="M-9-17Q-14-23-8-27L-3-26V-31H5V-26Q14-22 11-9L7 1H-7Z" fill="#d9b780"/><path d="M5-26Q13-18 7-5L4 0H8Q17-17 9-24Z" fill="#b88d55"/><ellipse cy="-26" rx="5" ry="2.3" fill="#77baf6"/><path d="M-9-21Q-17-24-16-15-16-9-10-10" fill="none" stroke="#c6a16c" stroke-width="3"/>`,
-    timber: box(0, 0, 25, 7, 7) + box(-3, -7, 25, 7, 6),
+    shovel: `<g transform="translate(0 -3) scale(.8)">${mole}</g>`,
+    water: `<path d="M0-36C-5-25-16-16-15-7-13 9 14 9 16-7 17-17 5-27 0-36Z" fill="url(#v-drop)"/><path d="M-8-8q-2-10 4-15" fill="none" stroke="#d7f6ff" stroke-width="3" stroke-linecap="round"/>`,
+    timber: `<g transform="translate(0 1) scale(.45)">${tree}</g>`,
     wheel: `<g transform="matrix(.9 .405 0 1 0 -12)"><path d="M14 0A14 14 0 1 0-14 0 14 14 0 1 0 14 0ZM10 0A10 10 0 1 0-10 0 10 10 0 1 0 10 0Z" fill="#d9b47a" fill-rule="evenodd"/><path d="M-11 0H11M0-11V11m-8-8 16 16M-8 8 8-8" stroke="#e9c78e" stroke-width="2.5"/><circle r="3" fill="#ac8350"/></g>`,
-    rope: `<g transform="matrix(1 .45 -1 .45 0 -6)" fill="none" stroke-width="3"><circle r="13" stroke="#ad8852"/><circle r="10" stroke="#cfac76"/><circle r="7" stroke="#e5c996"/></g><path d="M12-1q8 6 6 10" fill="none" stroke="#cfac76" stroke-width="2"/>`,
-    seeds: `<path d="M-8-17Q-12-6-9 0 0 7 9 0 12-6 7-17Z" fill="#e2c58d"/><path d="M4-17Q13-3 5 3 12 0 10-9L7-17Z" fill="#bd9b61"/><ellipse cy="-17" rx="8" ry="3.3" fill="#a78b59"/><path d="M-2-9V-3M-2-7q-6-7-7-2 2 4 7 2m0 1q6-8 7-3-1 4-7 3" fill="none" stroke="#7e9d55" stroke-width="1.7"/>`,
-    glass: `<path d="m-12-23 23 10V3L-12-7Z" fill="#87d7df" opacity=".8"/><path d="m-12-23 23 10 3-2-23-10Z" fill="#d4f7ed"/><path d="M11-13l3-2V1l-3 2Z" fill="#51aab7"/><path d="m-8-18 11 5m-8 6 12 5" stroke="#e8ffff" stroke-width="1.4"/>`,
-    cloth: `<path d="m-14-12 17-8 13 6v10L-1 6-14 0Z" fill="#e5a56e"/><path d="m-14-12 13 6 17-8-13-6Z" fill="#f3c28d"/><path d="M-1-6V6l17-10v-10Z" fill="#c9885d"/><path d="m-10-10 13-6m-7 10 13-6" fill="none" stroke="#ffe0ad" stroke-width="1"/>`,
-    parcel: box(0, 0, 10, 8, 11) + `<path d="M-4-10 4-6V2" fill="none" stroke="#a9814d" stroke-width="2"/>`,
+    rope: `<path d="M-12 0V-26Q-12-43 3-37 14-34 11-22L8-10" fill="none" stroke="#ae8952" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-13 0V-26Q-13-41 2-36 12-33 10-22L7-10" fill="none" stroke="#edcd93" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="7" cy="-13" r="7" fill="#c79b61"/><circle cx="6" cy="-14" r="5" fill="#f3d9a3"/><circle cx="6" cy="-14" r="1.7" fill="#a88150"/>
+      ${box(5, 5, 10, 7, 5)}`,
+    seeds: `${box(0, 3, 14, 11, 6, ["#91bd6d", "#a38a59", "#8d744c"])}<g transform="translate(-2 -2) scale(.8)">${flower("#efb27b")}</g>`,
+    glass: dome(18),
+    cloth: `<path d="M-1 3V-35H2V3Z" fill="#c3a36b"/><path d="M2-35Q29-25 17-8L2-13Z" fill="url(#v-sail-material)"/><path d="M2-35Q17-32 19-18" fill="none" stroke="#ffdbc0" stroke-width="1.5"/>`,
+    parcel: box(0, 0, 10, 8, 11) + `<path d="M-4-10 4-6V2" fill="none" stroke="#a9814d" stroke-width="2"/><path d="M0-3Q-7-12-8-6-5-1 0-3M0-3q3-10 7-7 1 5-7 7" fill="#91b968"/>`,
     bloom: flower("#f3ba83"),
   };
   const people = ["scout", "maker", "gardener"].map((role) => `<g id="v-person-${role}" data-depth="0">
@@ -72,14 +176,27 @@ const valleyArt = (() => {
       <g class="v-hand-back"><circle r="3" fill="#f7f9a5"/></g>
       <g class="v-hand-front"><circle r="3" fill="#ffffb6"/></g>
     </g></g>`).join("");
-  const assets = `<g id="v-workshop" data-depth="354" transform="translate(231 347)">
-      <ellipse cy="2" rx="29" ry="12" fill="#56683b" opacity=".15"/>
-      <path d="M-27-37H27V-2Q0 19-27-2Z" fill="url(#v-stone)"/>
-      <ellipse cy="-37" rx="27" ry="12" fill="#edddb6"/>
-      <path d="M-9 7V-14Q-9-27 4-25 16-23 16-11V7Z" fill="#66704d"/>
-      ${box(2, 3, 10, 8, 6)}
-      <g class="v-stage" data-item="timber" data-level="3">${box(-3, -43, 21, 14, 8)}
-        <path d="m-28-46 26-21 30 23-25 10Z" fill="#d59b67"/><path d="m-28-46 25 12 31-10L2-67Z" fill="#e4b47d"/></g>
+  const assets = `<g id="v-workshop" data-depth="465" transform="translate(355 459)">
+      ${box(0, 0, 20, 10, 16)}
+      ${box(-11, 0, 3, 3, 25)}${box(11, 10, 3, 3, 25)}
+      <ellipse cy="-18" rx="8" ry="4" fill="#e9b680"/><path d="M-6-18Q-9-32 0-33 10-31 6-18Z" fill="url(#v-pot)"/>
+      <ellipse cy="-32" rx="3" ry="1.5" fill="#ac7850"/>
+    </g>
+    <g id="v-tree" transform="translate(113 313)" data-depth="315">
+      <g id="v-tree-body">${tree}</g>
+      <g id="v-tree-fruit" data-valley="timber" data-level="3" fill="url(#v-fruit)"><circle cx="-24" cy="-64" r="5"/><circle cx="24" cy="-73" r="5"/><circle cx="3" cy="-92" r="5"/></g>
+    </g>
+    <g id="v-mole" transform="translate(347 413)" data-depth="416"><g id="v-mole-body">${mole}</g></g>
+    <g id="v-nursery" transform="translate(184 361)" data-depth="365">
+      ${box(0, 1, 15, 11, 3, ["#d3bd8f", "#b79968", "#9d8055"])}
+      <path d="M-1 0V-12H1V0Z" fill="#7fa758"/><path d="M0-8Q-10-14-10-8-4-4 0-8M0-8Q9-17 10-10 5-6 0-8" fill="#abd282"/>
+      <g id="v-nursery-cover">${dome(18)}</g>
+    </g>
+    <g id="v-sail" transform="translate(345 328)" data-depth="334">
+      ${box(-24, 4, 3, 3, 46)}${box(24, 24, 3, 3, 46)}
+      <g id="v-sail-cloth"><path d="M-30-43Q-7-68 30-42L29-24Q0-40-29-25Z" fill="url(#v-sail-material)"/>
+        <path d="M-30-43Q2-55 30-42Q0-36-30-43Z" fill="#f7c7a6"/>
+        <path d="M-24-40Q-4-49 14-43" fill="none" stroke="#ffe0bf" stroke-width="2"/></g>
     </g>
     <g id="v-sluice" transform="translate(213 280)" data-depth="282">
       ${box(-11, 0, 3, 3, 17)}${box(11, 10, 3, 3, 17)}
@@ -90,15 +207,31 @@ const valleyArt = (() => {
     <g id="v-wheel" transform="translate(291 344)" data-depth="346">
       <g class="v-wheel-support">${box(-18, 1, 3, 3, 23)}${box(18, 14, 3, 3, 23)}</g>
       <g id="v-waterwheel" transform="matrix(.9 .405 0 1 0 -19)"><g id="v-rotor">
-        <path d="M23 0A23 23 0 1 0-23 0 23 23 0 1 0 23 0ZM18 0A18 18 0 1 0-18 0 18 18 0 1 0 18 0Z" fill="#dcb97f" fill-rule="evenodd"/>
+        <path d="M23 0A23 23 0 1 0-23 0 23 23 0 1 0 23 0ZM18 0A18 18 0 1 0-18 0 18 18 0 1 0 18 0Z" fill="#a87b4c" fill-rule="evenodd" transform="translate(5 -2.25)"/>
+        <path d="M23 0A23 23 0 1 0-23 0 23 23 0 1 0 23 0ZM18 0A18 18 0 1 0-18 0 18 18 0 1 0 18 0Z" fill="url(#v-wood)" fill-rule="evenodd"/>
         <path d="M-20 0H20M0-20V20M-14-14 14 14M-14 14 14-14" stroke="#ebca92" stroke-width="3"/>
         ${Array.from({ length: 8 }, (_, i) => `<g transform="rotate(${i * 45})"><path d="M-7-27H7V-20H-7Z" fill="#be955e"/><path d="M-7-27H7L10-29H-4Z" fill="#ebc68c"/></g>`).join("")}
         <circle r="4" fill="#a7804d"/></g></g>
     </g>
+    <g id="v-winch" transform="translate(291 344)" data-depth="346">
+      ${box(0, 3, 24, 13, 5)}
+      ${box(-11, 0, 3, 3, 21)}${box(11, 10, 3, 3, 21)}
+      <g transform="matrix(.9 .405 0 1 0 -19)"><g id="v-winch-rotor">
+        <circle cx="4" cy="-2" r="15" fill="#ab814d"/><circle r="15" fill="url(#v-wood)"/>
+        <circle r="9" fill="#cfa56b"/><path d="M-9 0H9M0-9V9" stroke="#efd39a" stroke-width="2.5"/>
+        <path d="M0 0 13 6" stroke="#a9814d" stroke-width="3"/><circle cx="13" cy="6" r="3" fill="#f3d9a1"/>
+      </g></g>
+    </g>
     <g id="v-cart" transform="translate(287 354)" data-depth="360">
       <g id="v-cart-body">${box(0, -6, 25, 13, 9)}
-        ${[-19, 17].map((x) => `<g transform="translate(${x} -1) scale(.5)">${token.wheel}</g>`).join("")}
+        ${[-19, 17].map((x, i) => `<g transform="translate(${x} -7) matrix(.45 .2025 0 .5 0 0)">
+          <g id="v-cart-rotor-${i}"><circle r="14" fill="#b68e59"/><circle r="10" fill="#e9c88d"/>
+          <path d="M-11 0H11M0-11V11m-8-8 16 16M-8 8 8-8" stroke="#ad8553" stroke-width="2.5"/><circle r="3" fill="#f3d9a1"/></g></g>`).join("")}
         <path d="m18-9 0-21" fill="none" stroke="#d7af74" stroke-width="3"/>
+        <g class="v-stage" data-item="wheel" data-level="3">
+          <path d="M-10-19 9-10V-2M-8-16 11-7" fill="none" stroke="#967749" stroke-width="2.8"/>
+          <path d="M-10-19 9-10V-2" fill="none" stroke="#e4c892" stroke-width="1.2"/>
+        </g>
       </g>
     </g>
     <g id="v-station" data-depth="333" transform="translate(345 328)">
@@ -106,7 +239,6 @@ const valleyArt = (() => {
       ${[-15, 15].map((x) => box(x, 0, 3, 3, 62)).join("")}
       ${box(0, -60, 33, 5, 5)}
       <circle cy="-68" r="8" fill="#c6985f"/><circle cx="-2" cy="-70" r="5" fill="#ebca91"/>
-      <g class="v-stage" data-item="cloth" data-level="2"><path d="M-23-51 2-65 25-53 0-40Z" fill="#f3c28d"/><path d="M-23-51 0-40V-33L-23-44Z" fill="#d99866"/></g>
     </g>
     <g id="v-remote" data-depth="270" transform="translate(445 265)">
       ${box(0, 2, 18, 14, 5)}
@@ -115,21 +247,18 @@ const valleyArt = (() => {
       <circle cy="-68" r="8" fill="#c6985f"/><circle cx="-2" cy="-70" r="5" fill="#ebca91"/>
     </g>
     <g id="v-greenhouse" transform="translate(515 267)" data-depth="276">
-      <g class="v-stage" data-item="glass" data-level="2">
+      <g>
         ${box(0, 0, 28, 23, 5, ["#e6d5aa", "#c5ac7f", "#a58b60"])}
-        <path d="M-40-29 0-47 40-29 0-11Z" fill="#b9ece2" opacity=".68"/>
-        <path d="M-40-29V-6L0 12V-11Z" fill="#91d3cb" opacity=".6"/>
-        <path d="M0-11 40-29V-6L0 12Z" fill="#68b5b5" opacity=".68"/>
-        <path d="M-40-29 0-60 40-29 0-11Z" fill="#c9f3e7" opacity=".72"/>
-        <path d="M-40-29V-6M0-11V12M40-29V-6M0-60V-11M-40-29 0-11 40-29M-40-29 0-60 40-29" fill="none" stroke="#e5cf9d" stroke-width="2.5"/>
-        <path d="m-29-28 15-7m22 13 16-8" stroke="#eefff7" stroke-width="1.5"/>
+        <g transform="translate(0 -5)">${dome(37)}</g>
+        <ellipse cx="9" cy="-14" rx="5" ry="7" fill="#71aaa8"/><path d="M5-15h8v14H5Z" fill="#d9c99b"/>
       </g>
       <g class="v-stage" data-item="glass" data-level="3"><g transform="translate(-10 -2) scale(.65)">${flower("#efb27b")}</g><g transform="translate(13 -4) scale(.7)">${flower("#f2d394")}</g></g>
     </g>
     <g id="v-awning" data-depth="364" transform="translate(166 346)">
-      <g class="v-stage" data-item="cloth" data-level="2">${box(-29, 0, 2, 2, 37)}${box(29, 17, 2, 2, 37)}
-        <path d="M-33-36 0-51 34-36 0-20Z" fill="#f4c38e"/><path d="M-33-36 0-20V-15L-33-31Z" fill="#d99b68"/>
-        <path d="m-19-42 33 16m-22-21 33 16" stroke="#ffe0ae" stroke-width="3"/></g>
+      ${box(-29, 0, 2, 2, 37)}${box(29, 17, 2, 2, 37)}
+      <g id="v-awning-cloth">
+        <path d="M-33-36Q0-63 34-36L32-26Q0-43-32-26Z" fill="url(#v-sail-material)"/>
+        <path d="M-33-36Q0-49 34-36Q0-30-33-36Z" fill="#f8ceb0"/></g>
     </g>
     ${[[132, 330], [150, 321], [164, 339], [183, 331]].map(([x, y], i) => `<g id="v-plant-${i}" transform="translate(${x} ${y})" data-depth="${y}">
       <g class="v-stage v-sprout" data-item="seeds" data-level="2"><path d="M-1 0V-13H1V0Z" fill="#719951"/><path d="M0-8Q-12-6-12-16-3-18 0-8Z" fill="#a3c77a"/><path d="M1-8Q5-21 13-17 13-8 1-8Z" fill="#7fac61"/></g>
@@ -141,6 +270,15 @@ const valleyArt = (() => {
       <radialGradient id="v-skin-head" cx=".28" cy=".2" r=".85"><stop stop-color="#ffffdc"/><stop offset=".62" stop-color="#ffffad"/><stop offset="1" stop-color="#d9dd86"/></radialGradient>
       <linearGradient id="v-skin-body"><stop stop-color="#ffffc2"/><stop offset="1" stop-color="#d8dd85"/></linearGradient>
       <linearGradient id="v-stone"><stop stop-color="#ead9b2"/><stop offset=".6" stop-color="#dcc79f"/><stop offset="1" stop-color="#bea57c"/></linearGradient>
+      <radialGradient id="v-mole-skin" cx=".28" cy=".2" r=".95"><stop stop-color="#d8d0b8"/><stop offset=".65" stop-color="#969987"/><stop offset="1" stop-color="#747b70"/></radialGradient>
+      <radialGradient id="v-leaf-ball" cx=".3" cy=".2" r=".9"><stop stop-color="#c5e890"/><stop offset=".6" stop-color="#9bca70"/><stop offset="1" stop-color="#6da557"/></radialGradient>
+      <linearGradient id="v-bark"><stop stop-color="#e6c58e"/><stop offset=".55" stop-color="#c39b61"/><stop offset="1" stop-color="#9a7649"/></linearGradient>
+      <radialGradient id="v-fruit" cx=".3" cy=".25"><stop stop-color="#ffd79c"/><stop offset="1" stop-color="#e7a16b"/></radialGradient>
+      <radialGradient id="v-drop" cx=".28" cy=".23" r=".9"><stop stop-color="#b9ecfc"/><stop offset=".6" stop-color="#78baf6"/><stop offset="1" stop-color="#4093d6"/></radialGradient>
+      <radialGradient id="v-glass" cx=".28" cy=".2" r=".95"><stop stop-color="#defbed"/><stop offset=".55" stop-color="#9edfd7"/><stop offset="1" stop-color="#55a6b0"/></radialGradient>
+      <linearGradient id="v-sail-material" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#f8c5a5"/><stop offset=".6" stop-color="#eda487"/><stop offset="1" stop-color="#cf826f"/></linearGradient>
+      <radialGradient id="v-pot" cx=".25" cy=".2"><stop stop-color="#f4c48f"/><stop offset="1" stop-color="#bc8255"/></radialGradient>
+      <linearGradient id="v-wood"><stop stop-color="#f2d295"/><stop offset="1" stop-color="#c4955e"/></linearGradient>
       <radialGradient id="v-gold"><stop stop-color="#fff5a8" stop-opacity=".85"/><stop offset="1" stop-color="#ffc13d" stop-opacity="0"/></radialGradient>
       <clipPath id="v-left-top"><path d="M54 318 232 238 410 318 232 398Z"/></clipPath>
       <clipPath id="v-grass-mask"><ellipse id="v-grass-radius" cx="176" cy="324" rx="0" ry="0"/></clipPath>
@@ -150,7 +288,7 @@ const valleyArt = (() => {
       ${Object.entries(token).map(([id, art]) => `<g id="v-token-${id}">${art}</g>`).join("")}
     </defs>
     <rect x="0" y="100" width="640" height="490" fill="#64c8f4"/>
-    <g fill="#e1f6e8" opacity=".48"><ellipse cx="107" cy="176" rx="38" ry="10"/><ellipse cx="132" cy="174" rx="21" ry="8"/><ellipse cx="433" cy="143" rx="30" ry="8"/></g>
+    <g fill="#d8f1ed" opacity=".7"><path d="M71 175Q64 162 80 157 91 135 109 151 130 140 140 157 158 156 155 173Z"/><path d="M402 143Q398 133 410 129 418 112 435 125 452 119 458 133 470 132 470 142Z"/></g>
     <path d="M53 474 230 555 430 469 602 464 481 552 257 580Z" fill="#246d79" opacity=".25"/>
     <g id="v-rock">
       ${land([[365, 250], [470, 202], [586, 254], [481, 302]], 188, ["#bea072", "#ae8f63", "#8e734e"])}
@@ -162,6 +300,7 @@ const valleyArt = (() => {
       ${Array.from({ length: 5 }, (_, i) => board([269 - i * 7.6, 273 + i * 8.4],
         [264 - i * 7.6, 276 + i * 8.4], 10, 5, true)).join("")}
     </g>
+    <g id="v-earthworks">${earth}</g>
     <g id="v-floor">
       <g id="v-bed"><path d="${diamond(153, 331, 30, 22)}" fill="#a48960"/><path d="${diamond(153, 332, 27, 20)}" fill="#bda37b"/>
         <path d="m124 326 38 17m-27-22 38 17m-26-22 38 17" stroke="#a18b60" stroke-width="1.5"/></g>
@@ -176,14 +315,22 @@ const valleyArt = (() => {
       <g id="v-crossing">${box(275, 343, 32, 12, 4, ["#dfcba4", "#baa078", "#a58b63"])}
         ${box(231, 319, 12, 9, 4, ["#dfcba4", "#baa078", "#a58b63"])}</g>
       <g id="v-stairs">${stairs}</g>
+      <g data-valley="rope" data-level="1">
+        ${box(345, 332, 6, 6, 7, ["#d9c89f", "#b8a379", "#95805b"])}
+        ${box(445, 269, 6, 6, 7, ["#d9c89f", "#b8a379", "#95805b"])}
+        <ellipse cx="345" cy="328" rx="2.5" ry="1.5" fill="#907c59"/>
+        <ellipse cx="445" cy="265" rx="2.5" ry="1.5" fill="#907c59"/>
+      </g>
+      <g data-valley="water" data-level="3" id="v-terrace-water">
+        <path d="M182 342 145 359V385L80 356V393L150 424V461L90 434V478" fill="none" stroke="#5d97b0" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M182 342 145 359V385L80 356V393L150 424V461L90 434V478" fill="none" stroke="#78baf6" stroke-width="5.5" stroke-linejoin="round"/>
+        <path d="M144 361V382m-65-24v32m70 36v32m-60-22v39" fill="none" stroke="#bce6f8" stroke-width="1.2"/>
+        <ellipse cx="90" cy="478" rx="15" ry="5.5" fill="#8bcdf0"/>
+      </g>
     </g>
     <g id="v-fall"><path d="M294 364 307 369V510L294 505Z" fill="#5ba8ef"/><path d="M296 366V506" stroke="#a6d7f6" stroke-width="2"/>
       <ellipse cx="300" cy="510" rx="20" ry="7" fill="#8fcdf4"/><path d="M288 510q12 7 25 0" fill="none" stroke="#d2edfb" stroke-width="1.2"/></g>
-    <g id="v-tunnel"><path d="m136 391 69 31v38l-69-31Z" fill="#5b4935"/><path d="m144 390 67 30v33l-67-30Z" fill="#795f40"/>
-      <path d="m136 429 69 31 8-5-69-31Z" fill="#d2b281"/>
-      ${box(147, 431, 3, 3, 29)}${box(197, 454, 3, 3, 29)}
-      ${box(166, 440, 9, 6, 10)}
-    </g>
+    <g id="v-tunnel" data-valley="timber" data-level="2">${arch(355, 464, 58, 70)}</g>
     <g id="v-bridge">${bridge}
       <path id="v-bridge-ropes" d="M332 315 402 262M368 331 438 278" fill="none" stroke="#a88a5b" stroke-width="2"/>
     </g>
@@ -207,5 +354,5 @@ const valleyArt = (() => {
     <g id="v-effects" pointer-events="none"></g>
     <g fill="none" stroke="#b9e8ef" stroke-width="1.5" opacity=".6"><path d="M29 475h23m480 57h35M79 548h19m490-102h18"/></g>
   </svg>`;
-  return { svg, token, box, board, bridgePoints, slope };
+  return { svg, token, box, board, bridgePoints, slope, dome };
 })();

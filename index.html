@@ -7,7 +7,7 @@
     <meta name="description" content="Przygotowanie do szkolnego etapu Olimpiady Wiedzy o Wynalazczości. Autorskie pytania ABCD z historii wynalazków i prawa własności przemysłowej.">
     <title>Iskra — Olimpiada Wiedzy o Wynalazczości</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2358a700'/%3E%3Cpath d='M36 8 16 35h15l-3 21 21-29H34z' fill='%23fff'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="./styles.css?v=valley-ux-1">
+    <link rel="stylesheet" href="./styles.css?v=valley-terraform-1">
     <script src="./questions.js" defer></script>
     <script src="./fact-checks.js" defer></script>
     <script src="./glossary.js" defer></script>
@@ -18,8 +18,8 @@
     <script src="./legal-games.js" defer></script>
     <script src="./workshop.js" defer></script>
     <script src="./island-music.js" defer></script>
-    <script src="./valley-art.js?v=valley-ux-1" defer></script>
-    <script src="./valley.js?v=valley-ux-1" defer></script>
+    <script src="./valley-art.js?v=valley-terraform-1" defer></script>
+    <script src="./valley.js?v=valley-terraform-1" defer></script>
     <script src="./island2-art.js?v=terrain-steps-1" defer></script>
     <script src="./island2-renderer.js?v=terrain-steps-1" defer></script>
     <script src="./island2-story.js?v=terrain-steps-1" defer></script>
@@ -89,7 +89,7 @@
             <div class="game-entry island-entry">
               <p class="eyebrow">GRA GRAFICZNA · EKSPERYMENTUJ</p>
               <h2>Poczta nad wąwozem</h2>
-              <p>Dwa skalne tarasy, ogród i osiem drobiazgów. Powstanie poczta linowa czy droga dla małego wózka?</p>
+              <p>Kret, źródło, drzewo i pięć kolejnych pomysłów. Każdy wybór od razu przebudowuje wyspę: od podziemi po kwitnące tarasy.</p>
               <button id="island-open" class="button secondary" type="button">Połącz dwa brzegi →</button>
               <small>Bez zegara i bez wpływu na zaliczenia.</small>
             </div>
@@ -315,11 +315,11 @@
         <section id="island" class="screen" aria-labelledby="island-title" hidden>
           <button id="island-exit" class="button text-button game-back" type="button">← Wróć do nauki</button>
           <div class="valley-heading"><h1 id="island-title" tabindex="-1">Poczta nad wąwozem</h1><span id="island-count">0 / 8</span></div>
-          <p class="valley-goal">Dostarcz nasiona na drugi taras.</p>
-          <p class="valley-help" id="island-help">Każdy przedmiot dodasz raz. Nowy wybór to tura rozwoju. Po ośmiu turach zobaczysz wynik. Kolejność ma znaczenie.</p>
+          <p class="valley-goal">Przekształć skałę w żywą wyspę i połącz jej ogrody.</p>
+          <p class="valley-help" id="island-help">Każdy z ośmiu elementów dodasz raz — od razu zmieni świat. Nowy wybór rozwija też sąsiadów. Po ośmiu turach zobaczysz wynik. Dodany element wypróbujesz dotknięciem.</p>
           <div id="island-scene" class="valley-scene" data-busy="false"></div>
           <p id="island-status" class="valley-status" role="status" aria-live="polite" aria-atomic="true"></p>
-          <div id="island-controls" class="valley-controls" role="group" aria-label="Wybierz przedmiot dla doliny" aria-busy="false"></div>
+          <div id="island-controls" class="valley-controls" role="group" aria-label="Wybierz element rozwoju wyspy" aria-busy="false"></div>
           <div class="valley-tools">
             <span id="island-level-count" class="valley-max-count">0 MAX</span>
             <button id="island-skip" class="button text-button" data-feedback-sound type="button" disabled>Pomiń turę</button>
@@ -333,7 +333,7 @@
             <button id="island-replay" class="button primary" type="button">Sprawdź inną kolejność →</button>
             <details id="island-explanations" class="sources">
               <summary>Co z czym współpracuje?</summary>
-              <p>To autorska, baśniowa zagadka, nie chronologia wynalazków. Poziomy i czas rozwoju są regułami gry. Koło wodne i ręczny wózek prowadzą do różnych zakończeń.</p>
+              <p>To autorska, baśniowa zagadka, nie chronologia wynalazków. Osiem wyborów przekształca teren. Każdy istniejący element rozwija się najwyżej o jeden etap w turze, a koło wodne i ręczny wózek dają inne możliwości.</p>
               <div id="island-learning"></div>
             </details>
           </div>
