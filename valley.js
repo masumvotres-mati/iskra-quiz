@@ -74,6 +74,22 @@ const valley = (() => {
     wheel: [306, 350], rope: points.station, seeds: points.garden, glass: [172, 375], cloth: points.station };
   const grips = { glass: [-16, 0], parcel: [0, -8], winch: [0, 0] };
   const actors = {}, activeMasks = [];
+  const surfaces = {
+    "v-tree": { anchor: [113, 313], footprint: [34, 34], size: 100 },
+    "v-sluice": { anchor: [213, 280], height: 40, footprint: [22, 4], size: 25 },
+    "v-wheel": { anchor: [291, 344], footprint: [32, 12], size: 53 },
+    "v-winch": { anchor: [291, 344], footprint: [26, 14], size: 35 },
+    "v-station": { anchor: [345, 328], footprint: [22, 18], size: 72 },
+    "v-remote": { anchor: [445, 265], height: 44, footprint: [22, 18], size: 72 },
+    "v-greenhouse": { anchor: [515, 267], height: 44, footprint: [38, 38], size: 52 },
+    "v-sail": { anchor: [345, 340], footprint: [46, 22], size: 66 },
+    "v-awning": { anchor: [166, 354], footprint: [40, 26], size: 60 },
+    "v-nursery": { anchor: [184, 361], footprint: [19, 19], size: 28 },
+    "v-mole": { anchor: [347, 413], height: -66.75, footprint: [23, 16], size: 30 },
+    "v-workshop": { anchor: [355, 459], height: -116.35, footprint: [24, 14], size: 35 },
+    "v-bridge": { anchor: [385, 296.5], height: 22, footprint: [72, 22], size: 3 },
+    "v-bridge-front": { anchor: [403, 304.5], height: 22, footprint: [72, 3], size: 3 },
+  };
   let state, visual, current, frame, ambient, built, lastChoice;
   let queue = [], generation = 0, paused = false, skipping = false, rotor = 0, lastFrame = 0;
   let stepSerial = 0, maskSerial = 0, parcelOwner = "", interactionOnly = false, inspectionText = "";
@@ -92,10 +108,58 @@ const valley = (() => {
   function position(id, point, depth = point[1]) {
     node(id).setAttribute("transform", `translate(${point.join(" ")})`);
     node(id).dataset.depth = depth;
+    node(id).dataset.sceneX = point[0]; node(id).dataset.sceneY = point[1];
+    if (id === "gondola" && node("car-front").parentNode === node("world")) position("car-front", point, depth + 1);
+  }
+  function surfaceAt(point) {
+    const bridge = built?.bridge ? SceneDepth.ramp(point, [350, 323], [420, 270], 36, [0, 44], .45) : undefined;
+    if (bridge !== undefined) return { height: bridge, support: "v-bridge" };
+    const stairs = SceneDepth.ramp(point, [269, 273], [231, 315], 18, [40, 0], .45);
+    if (stairs !== undefined) return { height: stairs, support: "v-stairs" };
+    const high = SceneDepth.contains(point, [[112, 265], [205, 223], [285, 259], [192, 301]]);
+    return { height: point[0] > 398 ? 44 : high ? 40 : 0 };
   }
   function sort() {
     const world = node("world");
-    [...world.children].sort((a, b) => +a.dataset.depth - +b.dataset.depth).forEach((part) => world.append(part));
+    const entries = [...world.children, ...node("underworld").children].map((part) => {
+      const fixed = surfaces[part.id], role = part.id.startsWith("v-contact-") ? part.id.slice(10) : undefined;
+      const owner = role ? actors[role] : Object.values(actors).find((actor) => actor.carry === part.id ||
+        part.id === "v-parcel" && parcelOwner && actor === actors[parcelOwner]);
+      const point = owner && role ? owner.point : part.dataset.sceneX !== undefined
+        ? [+part.dataset.sceneX, +part.dataset.sceneY] : fixed?.anchor || [0, 0];
+      const surface = surfaceAt(point);
+      let height = fixed?.height ?? surface.height;
+      const after = [];
+      if (surface.support) after.push(surface.support);
+      if (owner && !role) {
+        height = surfaceAt(owner.point).height + owner.point[1] - point[1];
+        after.push(owner.node.id);
+      }
+      if (part.id === "v-gondola" || part.id === "v-car-front") height = 6 + 44 * Math.max(0, Math.min(1, (point[0] - 345) / 100));
+      const delivery = current && ["cable-delivery", "cart-delivery"].includes(current.label);
+      if (part.id === "v-parcel" && delivery && !parcelOwner) {
+        const water = state.branch === "water", t = current.progress || 0;
+        const carrier = node(water ? "gondola" : "cart"), carrierPoint = [+carrier.dataset.sceneX, +carrier.dataset.sceneY];
+        height = (water ? 6 + 44 * (carrierPoint[0] - 345) / 100 : surfaceAt(carrierPoint).height) + carrierPoint[1] - point[1];
+        after.push(carrier.id, t < .15 ? "v-person-gardener" : t > .8 ? "v-person-scout" : carrier.id);
+      }
+      if (part.id === "v-car-front") after.push("v-gondola", ...(delivery ? ["v-parcel"] : []));
+      if (role) {
+        after.push(owner.node.id);
+        if (owner.carry) after.push(owner.carry);
+        if (parcelOwner === role || delivery) after.push("v-parcel", "v-car-front");
+        if (owner.handling) after.push("v-cart");
+      }
+      if (part.id === "v-bridge-front") {
+        after.push("v-bridge");
+        Object.values(actors).filter((actor) => surfaceAt(actor.point).support === "v-bridge")
+          .forEach((actor) => after.push(actor.node.id, `v-contact-${actor.node.id.slice(9)}`));
+      }
+      part.dataset.sceneHeight = height; part.dataset.sceneSupport = surface.support || "";
+      return { id: part.id, node: part, anchor: point, height, after,
+        footprint: fixed?.footprint || (part.id.startsWith("v-person") ? [8, 8] : [12, 12]), size: fixed?.size || 40 };
+    });
+    SceneDepth.sort(world, entries, .45); SceneDepth.sort(node("underworld"), entries, .45);
   }
   function hand(role, side) {
     return actors[role][side].map((n, i) => actors[role].point[i] + n * scale);
@@ -215,6 +279,7 @@ const valley = (() => {
     show("tree", levels.timber > 0); show("tree-fruit", levels.timber >= 3);
     show("mole", levels.shovel > 0); show("workshop", terrain.workshop);
     show("bridge", terrain.bridge); show("bridge-ropes", terrain.bridge && terrain.ropes);
+    show("bridge-front", terrain.bridge && terrain.ropes);
     show("wheel", terrain.wheel && waterDrive);
     show("winch", levels.wheel === 1);
     show("cart", terrain.wheel && !waterDrive);
@@ -226,6 +291,7 @@ const valley = (() => {
     show("awning", levels.cloth > 0 && state.branch === "cart");
     show("cable", levels.rope > 0);
     show("gondola", terrain.transport && waterDrive);
+    show("car-front", terrain.transport && waterDrive);
     show("car-roof", terrain.cloth); show("drive-belt", levels.wheel >= 3 && waterDrive && terrain.stations);
     const grass = levels.seeds > 0 ? 110 + levels.seeds * 95 : levels.water > 0 ? 90 : 0;
     node("grass-radius").setAttribute("rx", grass); node("grass-radius").setAttribute("ry", grass * .45);
@@ -263,7 +329,7 @@ const valley = (() => {
   function transition(target, changes, role, text, label, duration) {
     queue.push(() => {
       const from = { ...visual }, parts = [...document.querySelectorAll(
-        "#island-scene [data-valley],#island-scene .v-stage,#v-world>g,#v-source,#v-channel,#v-stairs,#v-bridge,#v-cable,#v-bed,#v-fall")];
+        "#island-scene [data-valley],#island-scene .v-stage,#v-world>g,#v-underworld>g,#v-source,#v-channel,#v-stairs,#v-bridge,#v-cable,#v-bed,#v-fall")];
       const completed = [...new Map(changes.map((change) => [change.id, change])).values()];
       const before = new Map(parts.map((part) => [part, getComputedStyle(part).display !== "none"]));
       let sounded = false;
@@ -442,7 +508,7 @@ const valley = (() => {
     const restore = () => {
       node("mole-body").removeAttribute("transform"); node("source").style.opacity = "";
       sail.setAttribute("d", sailShape); node("effects").replaceChildren(); node("bed").style.filter = "";
-      document.querySelectorAll('#v-greenhouse [stroke="#e9fff0"],#v-nursery [stroke="#e9fff0"]')
+      document.querySelectorAll("#v-greenhouse [data-art-light],#v-nursery [data-art-light]")
         .forEach((part) => part.removeAttribute("opacity"));
       document.querySelectorAll(".v-flower").forEach((part) => part.removeAttribute("transform"));
     };
@@ -477,7 +543,7 @@ const valley = (() => {
         document.querySelectorAll(".v-flower").forEach((part) => part.setAttribute("transform", `rotate(${wave * 4})`));
         node("bed").style.filter = `brightness(${1 + wave * .18})`;
       }
-      if (id === "glass") document.querySelectorAll('#v-greenhouse [stroke="#e9fff0"],#v-nursery [stroke="#e9fff0"]')
+      if (id === "glass") document.querySelectorAll("#v-greenhouse [data-art-light],#v-nursery [data-art-light]")
         .forEach((part) => part.setAttribute("opacity", .5 + wave * .5));
       if (id === "cloth") sail.setAttribute("d", state.branch === "cart"
         ? `M-33-36Q0 ${-63 - wave * 5} 34-36L32-26Q0 ${-43 - wave * 3}-32-26Z`
@@ -625,7 +691,7 @@ const valley = (() => {
     node("winch-rotor").removeAttribute("transform");
     for (let i = 0; i < 2; i++) node(`cart-rotor-${i}`).removeAttribute("transform");
     node("bed").style.filter = "";
-    document.querySelectorAll('#v-greenhouse [stroke="#e9fff0"],#v-nursery [stroke="#e9fff0"]')
+    document.querySelectorAll("#v-greenhouse [data-art-light],#v-nursery [data-art-light]")
       .forEach((part) => part.removeAttribute("opacity"));
     element("island-controls").querySelectorAll(".upgrading").forEach((part) => part.classList.remove("upgrading"));
     node("mole-body").removeAttribute("transform"); node("sail-cloth").removeAttribute("transform");
@@ -667,6 +733,25 @@ const valley = (() => {
     render(); pump();
   }
   element("island-scene").innerHTML = valleyArt.svg; element("island-controls").replaceChildren();
+  const sceneRoot = document.querySelector("#island-scene svg");
+  const underworld = make("g", { id: "v-underworld", "clip-path": "url(#v-interior-mask)", "data-scene-layer": "interior" });
+  const underFront = make("g", { id: "v-under-front", "clip-path": "url(#v-interior-mask)", "data-scene-layer": "interior-front" });
+  sceneRoot.insertBefore(underworld, node("floor")); sceneRoot.insertBefore(underFront, node("floor"));
+  underworld.append(node("mole"), node("workshop"));
+  sceneRoot.insertBefore(node("tunnel"), underworld);
+  for (const front of node("earthworks").querySelectorAll("[data-scene-front]")) {
+    const source = front.closest("[data-valley]");
+    front.dataset.valley = source.dataset.valley; front.dataset.level = source.dataset.level;
+    underFront.append(front);
+  }
+  node("world").append(node("bridge"), node("bridge-front"), node("car-front"));
+  position("car-front", [345, 322], 336);
+  for (const part of sceneRoot.children) {
+    if (part === node("rock")) break;
+    if (["rect", "g", "path"].includes(part.tagName)) part.dataset.sceneBackground = "";
+  }
+  SceneStyle.apply(sceneRoot, { objects: [...node("world").children, ...underworld.children],
+    terrain: [node("rock"), node("earthworks"), node("floor"), node("tunnel"), node("fall"), underFront] });
   for (const item of valleyItems) {
     const button = document.createElement("button");
     button.id = `valley-pick-${item.id}`; button.className = "valley-choice"; button.type = "button"; button.dataset.feedbackSound = "";
@@ -688,7 +773,7 @@ const valley = (() => {
     render(true); startAmbient();
   });
   element("island-exit").addEventListener("click", () => {
-    settle(); stop(); showScreen("welcome"); element("island-scene").dataset.live = "false"; element("island-open").focus();
+    settle(); stop(); openSecretGames("island-open"); element("island-scene").dataset.live = "false";
   });
   motionPreference.addEventListener("change", () => {
     if (!state) return; if (motionPreference.matches) settle(); render(paused); startAmbient();

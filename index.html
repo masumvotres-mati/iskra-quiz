@@ -7,20 +7,23 @@
     <meta name="description" content="Przygotowanie do szkolnego etapu Olimpiady Wiedzy o Wynalazczości. Autorskie pytania ABCD z historii wynalazków i prawa własności przemysłowej.">
     <title>Iskra — Olimpiada Wiedzy o Wynalazczości</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2358a700'/%3E%3Cpath d='M36 8 16 35h15l-3 21 21-29H34z' fill='%23fff'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="./styles.css?v=two-islands-1">
+    <link rel="stylesheet" href="./styles.css?v=flat-depth-1">
     <script src="./questions.js" defer></script>
     <script src="./fact-checks.js" defer></script>
     <script src="./glossary.js" defer></script>
     <script src="./course.js" defer></script>
     <script src="./sounds.js?v=two-islands-1" defer></script>
     <script src="./quiz.js" defer></script>
+    <script src="./secret-games.js?v=hidden-islands-1" defer></script>
+    <script src="./scene-depth.js?v=flat-depth-1" defer></script>
+    <script src="./scene-style.js?v=flat-depth-1" defer></script>
     <script src="./island-music.js" defer></script>
-    <script src="./valley-art.js?v=valley-terraform-1" defer></script>
-    <script src="./valley.js?v=valley-terraform-1" defer></script>
-    <script src="./island2-art.js?v=terrain-steps-1" defer></script>
-    <script src="./island2-renderer.js?v=terrain-steps-1" defer></script>
+    <script src="./valley-art.js?v=flat-depth-1" defer></script>
+    <script src="./valley.js?v=flat-depth-1" defer></script>
+    <script src="./island2-art.js?v=flat-depth-1" defer></script>
+    <script src="./island2-renderer.js?v=flat-depth-1" defer></script>
     <script src="./island2-story.js?v=terrain-steps-1" defer></script>
-    <script src="./island2.js?v=terrain-steps-1" defer></script>
+    <script src="./island2.js?v=flat-depth-1" defer></script>
   </head>
   <body>
     <div class="app">
@@ -33,7 +36,7 @@
         <p id="app-notice" class="app-notice" role="status" hidden></p>
         <section id="welcome" class="screen welcome" aria-labelledby="welcome-title">
           <div class="topic-pill"><span aria-hidden="true">✦</span> WIEDZA O WYNALAZCZOŚCI</div>
-          <div class="invention-art" aria-hidden="true">
+          <button id="secret-bulb" class="invention-art" type="button" aria-label="Żarówka" data-feedback-sound>
             <span class="art-spark spark-one">✦</span><span class="art-spark spark-two">+</span>
             <svg viewBox="0 0 200 200" role="presentation">
               <circle cx="100" cy="100" r="87" fill="#eaf3d9"/>
@@ -44,7 +47,7 @@
               <path d="M72 66c2-9 8-16 17-19" fill="none" stroke="#fff1b1" stroke-width="7" stroke-linecap="round"/>
             </svg>
             <span class="art-spark spark-three">✧</span>
-          </div>
+          </button>
           <p class="eyebrow">OLIMPIADA WIEDZY O WYNALAZCZOŚCI</p>
           <h1 id="welcome-title" tabindex="-1">Małe kroki.<br>Wielka wiedza.</h1>
           <p class="intro">Od intuicyjnych podstaw do olimpijskich szczegółów. Zdobądź 80%, żeby odblokować kolejny rozdział.</p>
@@ -53,23 +56,6 @@
           <p id="course-summary" class="course-summary" aria-live="polite"></p>
           <p class="progress-note">Postęp zapisuje się w tej przeglądarce. Nie synchronizuje się między urządzeniami; wyczyszczenie danych strony usuwa zapis.</p>
           <ol id="chapter-list" class="chapter-list" aria-label="Ścieżka nauki"></ol>
-          <details id="learning-games" class="games">
-            <summary>Dwie wyspy — odkrywaj przez zabawę</summary>
-            <div class="game-entry island-entry">
-              <p class="eyebrow">GRA GRAFICZNA · EKSPERYMENTUJ</p>
-              <h2>Poczta nad wąwozem</h2>
-              <p>Kret, źródło, drzewo i pięć kolejnych pomysłów. Każdy wybór od razu przebudowuje wyspę: od podziemi po kwitnące tarasy.</p>
-              <button id="island-open" class="button secondary" type="button">Połącz dwa brzegi →</button>
-              <small>Bez zegara i bez wpływu na zaliczenia.</small>
-            </div>
-            <div class="game-entry island2-entry">
-              <p class="eyebrow">NOWA WYSPA · GRA GRAFICZNA</p>
-              <h2>Wyspa małych spraw</h2>
-              <p>Osiem drobiazgów. Co wymyślą mieszkańcy i dokąd zaprowadzą ich Twoje wybory?</p>
-              <button id="island2-open" class="button secondary" type="button">Odkryj wyspę 2.0 →</button>
-              <small>Nowa, osobna przygoda — bez wpływu na zaliczenia.</small>
-            </div>
-          </details>
           <details class="practice">
             <summary>Swobodny trening — bez odblokowywania</summary>
             <p>Losowe serie po 20 pytań. Ich wyniki i powtórki błędów nie odblokowują rozdziałów.</p>
@@ -93,6 +79,28 @@
             <p>Porównano artykuły cytowane we wszystkich 120 pytaniach prawnych z <a href="https://api.sejm.gov.pl/eli/acts/DU/2023/1170/text/U/D20231170Lj.pdf">tekstem ujednoliconym Sejmu z 16.10.2026</a>: ich treść nie zmieniła się. To nie znaczy, że PDF z 2023 r. opisuje cały obecny stan prawny — np. od 1.12.2025 działa nowy unijny system oznaczeń geograficznych dla produktów rzemieślniczych i przemysłowych.</p>
             <p>Prawo ćwiczymy według wskazanego PDF-u organizatora, nie jako poradę o aktualnym stanie prawnym. Przy oznaczeniach geograficznych osobno wyjaśniamy nowszą procedurę. Sprawdź materiały swojej edycji na <a href="https://www.pzswir.pl/olimpiady/wiedzy-o-wynalazczo%C5%9Bci">stronie organizatora</a>.</p>
           </details>
+        </section>
+
+        <section id="secret-games" class="screen" aria-labelledby="secret-games-title" hidden>
+          <button id="secret-games-exit" class="button text-button game-back" type="button">← Wróć do nauki</button>
+          <p class="eyebrow">MAŁY SEKRET</p>
+          <h1 id="secret-games-title" tabindex="-1">Dwie ukryte wyspy</h1>
+          <div id="learning-games" class="games">
+            <div class="game-entry island-entry">
+              <p class="eyebrow">GRA GRAFICZNA · EKSPERYMENTUJ</p>
+              <h2>Poczta nad wąwozem</h2>
+              <p>Kret, źródło, drzewo i pięć kolejnych pomysłów. Każdy wybór od razu przebudowuje wyspę: od podziemi po kwitnące tarasy.</p>
+              <button id="island-open" class="button secondary" type="button">Połącz dwa brzegi →</button>
+              <small>Bez zegara i bez wpływu na zaliczenia.</small>
+            </div>
+            <div class="game-entry island2-entry">
+              <p class="eyebrow">NOWA WYSPA · GRA GRAFICZNA</p>
+              <h2>Wyspa małych spraw</h2>
+              <p>Osiem drobiazgów. Co wymyślą mieszkańcy i dokąd zaprowadzą ich Twoje wybory?</p>
+              <button id="island2-open" class="button secondary" type="button">Odkryj wyspę 2.0 →</button>
+              <small>Nowa, osobna przygoda — bez wpływu na zaliczenia.</small>
+            </div>
+          </div>
         </section>
 
         <section id="quiz" class="screen quiz-screen" aria-labelledby="question-title" hidden>
@@ -128,7 +136,7 @@
         </section>
 
         <section id="island" class="screen" aria-labelledby="island-title" hidden>
-          <button id="island-exit" class="button text-button game-back" type="button">← Wróć do nauki</button>
+          <button id="island-exit" class="button text-button game-back" type="button">← Wróć do wysp</button>
           <div class="valley-heading"><h1 id="island-title" tabindex="-1">Poczta nad wąwozem</h1><span id="island-count">0 / 8</span></div>
           <p class="valley-goal">Przekształć skałę w żywą wyspę i połącz jej ogrody.</p>
           <p class="valley-help" id="island-help">Każdy z ośmiu elementów dodasz raz — od razu zmieni świat. Nowy wybór rozwija też sąsiadów. Po ośmiu turach zobaczysz wynik. Dodany element wypróbujesz dotknięciem.</p>
@@ -154,7 +162,7 @@
           </div>
         </section>
         <section id="island2" class="screen" aria-labelledby="island2-title" hidden>
-          <button id="island2-exit" class="game-back" type="button">← Wróć do nauki</button>
+          <button id="island2-exit" class="game-back" type="button">← Wróć do wysp</button>
           <div class="island2-heading"><h1 id="island2-title" tabindex="-1">Wyspa małych spraw</h1><span id="island2-count">0 / 8</span></div>
           <p class="island2-goal">Wybierz kolejność. Patrz, co wymyślą mieszkańcy.</p>
           <div id="island2-scene" class="island2-scene" data-live="false">

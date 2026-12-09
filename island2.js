@@ -190,8 +190,11 @@ function renderIsland2() {
   show("i2-tunnels", island2Story.tunnelStage > 0 || island2Story.tunnelBuilding > 0);
   for (let stage = 1; stage <= 3; stage++) show(`i2-port-stage-${stage}`,
     stage === island2Story.portStairs || stage === island2Story.portBuilding);
-  for (let stage = 1; stage <= 2; stage++) show(`i2-tunnel-stage-${stage}`,
-    stage <= Math.max(island2Story.tunnelStage, island2Story.tunnelBuilding));
+  for (let stage = 1; stage <= 2; stage++) {
+    const visible = stage <= Math.max(island2Story.tunnelStage, island2Story.tunnelBuilding);
+    show(`i2-tunnel-stage-${stage}`, visible);
+    show(`i2-tunnel-posts-${stage}`, visible);
+  }
   show("i2-underground-stores", island2Story.storesDelivered);
   show("i2-cover", !island2Story.workshopOpen || island2Story.stoneSaved);
   show("i2-door-knock", island2Story.knocking);
@@ -302,12 +305,8 @@ function renderIsland2() {
   island2Position("i2-glass-shadow", island2Layout.glassRest);
   island2Position("i2-glass", island2Story.glassPoint || [island2Layout.glassRest[0], island2Layout.glassRest[1] - 5]);
   island2Renderer.discPlane("i2-glass", island2Story.glassPlane);
-  element("i2-glass").setAttribute("stroke", l.glass >= 4 ? "#3d7375" : "#74babb");
-  element("i2-glass").setAttribute("stroke-width", l.glass >= 4 ? "3" : "1");
   island2Renderer.glass(l.glass >= 4);
   island2Position("i2-lamp", island2Story.lampPoint || (island2Story.lampRaised ? island2Layout.lamp : island2Layout.lampRest));
-  element("i2-lamp").setAttribute("stroke", island2Story.lampRaised ? "#63593f" : "#b28b52");
-  element("i2-lamp").setAttribute("stroke-width", island2Story.lampRaised ? "3" : "1");
   island2Renderer.lamp(island2Story.lampRaised);
   island2Position("i2-boat", island2Story.boat);
   island2Position("i2-cargo", island2Story.cargo === "unloaded" ? island2Layout.cargoLanding
@@ -830,8 +829,7 @@ for (const item of island2Items) {
 for (const id of ["open", "reset", "replay"]) element(`island2-${id}`).addEventListener("click", startIsland2);
 element("island2-skip").addEventListener("click", island2Skip);
 element("island2-exit").addEventListener("click", () => {
-  showScreen("welcome");
-  element("island2-open").focus();
+  openSecretGames("island2-open");
 });
 element("island2-motion").addEventListener("click", () => {
   island2Paused = !island2Paused;

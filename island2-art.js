@@ -15,14 +15,14 @@ const island2Iso = (() => {
   const face = (plane) => plane === "ground" ? `matrix(.707107 ${slope * .707107} -.707107 ${slope * .707107} 0 0)`
     : `matrix(.9 ${slope * .9 * (plane === "y" ? -1 : 1)} 0 1 0 0)`;
   const path = (points) => `M${points.map((point) => point.map((n) => +n.toFixed(3)).join(" ")).join("L")}Z`;
-  const box = (x, y, width, depth, height, colors = ["#f3ce8c", "#e1ae6b", "#bd8b52"]) => {
+  const box = (x, y, width, depth, height, colors = ["#f3ce8c", "#e1ae6b", "#bd8b52"], terrain = false) => {
     const p = (a, b, z) => [x + a - b, y + (a + b) * slope - z];
-    return `<path stroke="none" d="${path([p(-width / 2, -depth / 2, height), p(width / 2, -depth / 2, height),
+    return `<g ${terrain ? 'data-scene-terrain=""' : 'data-solid="box"'}><path stroke="none" d="${path([p(-width / 2, -depth / 2, height), p(width / 2, -depth / 2, height),
       p(width / 2, depth / 2, height), p(-width / 2, depth / 2, height)])}" fill="${colors[0]}"/>
       <path stroke="none" d="${path([p(-width / 2, depth / 2, height), p(width / 2, depth / 2, height),
         p(width / 2, depth / 2, 0), p(-width / 2, depth / 2, 0)])}" fill="${colors[1]}"/>
       <path stroke="none" d="${path([p(width / 2, -depth / 2, height), p(width / 2, depth / 2, height),
-        p(width / 2, depth / 2, 0), p(width / 2, -depth / 2, 0)])}" fill="${colors[2]}"/>`;
+        p(width / 2, depth / 2, 0), p(width / 2, -depth / 2, 0)])}" fill="${colors[2]}"/></g>`;
   };
   const disc = (radius, thickness, plane, front, edge, contents = "", backContents = "") => {
     const offset = plane === "ground" ? [0, thickness] : [thickness, -thickness * slope];
@@ -44,22 +44,7 @@ const island2Iso = (() => {
         back[(i + 1) % points.length], back[i]])}" fill="${i % 2 ? colors[2] : colors[1]}"/>`).join("") +
       `<path d="${path(points)}" fill="${colors[0]}"/>`;
   };
-  const cubeGrid = () => {
-    return `<g stroke="none">
-      <rect x="-124" y="-124" width="248" height="248" fill="url(#i2-tiles-top)" transform="matrix(1 ${slope} -1 ${slope} 318 350)"/>
-      <rect x="-124" width="248" height="${island2View.depth}" fill="url(#i2-tiles-left)" transform="matrix(1 ${slope} 0 1 194 ${350 + 124 * slope})"/>
-      <rect x="-124" width="248" height="${island2View.depth}" fill="url(#i2-tiles-right)" transform="matrix(-1 ${slope} 0 1 442 ${350 + 124 * slope})"/>
-      </g>`;
-  };
-  const tilePattern = (id, height, reverse = false) => {
-    const width = 248 / 12, near = reverse ? width - .65 : .65, far = reverse ? .65 : width - .65;
-    const top = id === "i2-tiles-top";
-    return `<pattern id="${id}" width="${width}" height="${height}" patternUnits="userSpaceOnUse">
-      <path d="M${near} ${height - .65}V.65H${far}" fill="none" stroke="${top ? "#ffffff" : "#e5c595"}" stroke-width=".9" opacity="${top ? .1 : .22}"/>
-      <path d="M${far} .65V${height - .65}H${near}" fill="none" stroke="${top ? "#000000" : "#5d402b"}" stroke-width=".65" opacity="${top ? .19 : .16}"/>
-      </pattern>`;
-  };
-  return { slope, unit, project, unproject, face, box, disc, strand, prism, cubeGrid, tilePattern };
+  return { slope, unit, project, unproject, face, box, disc, strand, prism };
 })();
 
 const island2Layout = {
@@ -82,32 +67,9 @@ const island2Lighting = (() => {
   const sum = (direction.y + lightHeight) / island2Iso.slope;
   const sun = [(sum + direction.x) / 2, (sum - direction.x) / 2, lightHeight];
   const sunLength = Math.hypot(...sun);
-  function local(matrix, width = 1, height = 1) {
-    const point = direction.matrixTransform(matrix.inverse());
-    const x = point.x / width;
-    const y = point.y / height;
-    const length = Math.hypot(x, y);
-    return { x: x / length, y: y / length };
-  }
-  function paint(gradient, matrix, width, height) {
-    const light = local(matrix, width, height);
-    if (gradient.tagName === "radialGradient") {
-      gradient.setAttribute("cx", .5 + light.x * .28);
-      gradient.setAttribute("cy", .5 + light.y * .28);
-    } else {
-      gradient.setAttribute("x1", .5 + light.x * .55);
-      gradient.setAttribute("y1", .5 + light.y * .55);
-      gradient.setAttribute("x2", .5 - light.x * .55);
-      gradient.setAttribute("y2", .5 - light.y * .55);
-    }
-  }
-  function reflection(node, matrix) {
-    const light = local(matrix);
-    node.setAttribute("transform", `rotate(${Math.atan2(light.y, light.x) * 180 / Math.PI + 120})`);
-  }
   const intensity = (normal) => .22 + .78 * Math.max(0,
     normal.reduce((value, n, i) => value + n * sun[i] / sunLength, 0));
-  return { local, paint, reflection, intensity };
+  return { intensity };
 })();
 
 const island2Water = (() => {
@@ -288,8 +250,7 @@ const island2Stone = (() => {
       const points = indices.map((i) => vertices[i]);
       const n = normal(...points.slice(0, 3));
       const light = island2Lighting.intensity(n);
-      const color = [112, 126, 101].map((dark, i) => Math.round(dark + ([211, 219, 191][i] - dark) * light));
-      return { index, normal: n, d: path(points, true), fill: `rgb(${color.join(" ")})`,
+      return { index, normal: n, d: path(points, true), fill: SceneStyle.face("stone", light),
         depth: points.reduce((sum, p) => sum + p[0] + p[1] + p[2] * 2 * island2Iso.slope, 0) / points.length };
     }).filter((f) => f.normal[0] + f.normal[1] + f.normal[2] * 2 * island2Iso.slope > 1e-6)
       .sort((a, b) => a.depth - b.depth);
@@ -413,9 +374,9 @@ const island2Terrain = (() => {
     return `<g id="i2-port-stage-${stage}"><path d="${cuts}" fill="#624e38"/>
       ${steps(port, width, stage === 1 ? 9 : 5, true)}
       ${stage >= 2 ? portFloor.slice(1, -1).map(({ point: [x, y] }) =>
-        island2Iso.box(x - 4, y + 3, 10, 11, 3, ["#dfc59a", "#b69869", "#997c54"])).join("") : ""}
+        island2Iso.box(x - 4, y + 3, 10, 11, 3, ["#dfc59a", "#b69869", "#997c54"], true)).join("") : ""}
       ${island2Iso.box(509, portEdge.at(-1)[1] + 4, stage === 3 ? 17 : 14, 22, 4,
-        ["#e6cca2", "#b99a6b", "#9d7d52"])}</g>`;
+        ["#e6cca2", "#b99a6b", "#9d7d52"], true)}</g>`;
   }).join("");
   const chamber = (points) => `<path d="${path(points)}" fill="#584632"/>
     <path d="${path(points.map(([x, y]) => [x + 9, y - 4]))}" fill="#725a3e"/>
@@ -424,12 +385,12 @@ const island2Terrain = (() => {
     <path d="${path([points[0], points[3], [points[3][0] + 9, points[3][1] - 4],
       [points[0][0] + 9, points[0][1] - 4]])}" fill="#92744d"/>`;
   const tunnels = `<g id="i2-tunnel-stage-1">${chamber(upperRoom)}
-    ${[158, 283].map((x) => { const [px, py] = wall(x, 54); return island2Iso.box(px + 7, py, 3, 3, 36,
-      ["#e1c397", "#ba9663", "#9c7a4e"]); }).join("")}</g>
+    <g id="i2-tunnel-posts-1">${[158, 283].map((x) => { const [px, py] = wall(x, 54); return island2Iso.box(px + 7, py, 3, 3, 36,
+      ["#e1c397", "#ba9663", "#9c7a4e"]); }).join("")}</g></g>
     <g id="i2-tunnel-stage-2"><path d="${strip(...descent.map(([x, depth]) => wall(x, depth)), 46)}" fill="#624d35"/>
       ${steps(descent, 12, 5, false)}${chamber(lowerRoom)}
-      ${[146, 195].map((x) => { const [px, py] = wall(x, 135); return island2Iso.box(px + 7, py, 3, 3, 34,
-        ["#e1c397", "#ba9663", "#9c7a4e"]); }).join("")}
+      <g id="i2-tunnel-posts-2">${[146, 195].map((x) => { const [px, py] = wall(x, 135); return island2Iso.box(px + 7, py, 3, 3, 34,
+        ["#e1c397", "#ba9663", "#9c7a4e"]); }).join("")}</g>
       <g id="i2-underground-stores">${[153, 183].map((x) => { const [px, py] = wall(x, 137);
         return island2Iso.box(px + 7, py, 9, 6, 12, ["#d9b780", "#b88e56", "#98703f"]); }).join("")}</g>
     </g>`;
@@ -467,16 +428,10 @@ const island2SceneArtwork = `
 <title id="i2-art-title">Wyspa małych spraw</title>
 <desc id="i2-art-description">Mały świat, w którym mieszkańcy odkrywają przejścia, przerabiają przedmioty i pomagają sobie w nieoczekiwanych zadaniach.</desc>
 <defs>
- ${island2Iso.tilePattern("i2-tiles-top", 248 / 12)}
- ${island2Iso.tilePattern("i2-tiles-left", island2View.depth / 12)}
- ${island2Iso.tilePattern("i2-tiles-right", island2View.depth / 12, true)}
- <pattern id="i2-water-texture" width="${248 / 6}" height="${248 / 6}" patternUnits="userSpaceOnUse"
+ <pattern id="i2-water-texture" data-scene-background="" width="${248 / 6}" height="${248 / 6}" patternUnits="userSpaceOnUse"
    patternTransform="matrix(1 ${island2Iso.slope} -1 ${island2Iso.slope} 318 ${350 - island2Water.surface})">
-  <rect width="${248 / 6}" height="${248 / 6}" fill="#78baf6"/>
-  <path d="M3 5q2-1 4 0m9-2 3 1m11 5q2-1 4 0M8 18l3-1m11 1q2-1 4 0m9 7 3 1M3 31q2-1 4 0m11 5 3-1m8 2q2-1 4 0M34 3l3 1M28 29l3-1M12 27q2-1 4 0M18 10l3 1M3 22l3 1M35 35l3-1M24 39l3 1"
-    fill="none" stroke="#398fd8" stroke-width="1" opacity=".65" stroke-linecap="round"/>
-  <path d="M9 10l4 1m13-8 3-1M17 23l4 1m11-7 4 1M6 38l4-1M23 31l4 1M1 14l3-1M36 10l3 1"
-    fill="none" stroke="#a3d2fb" stroke-width="1" opacity=".65" stroke-linecap="round"/>
+  <rect width="${248 / 6}" height="${248 / 6}" fill="#73b8f0"/>
+  <path d="M8 12l8 2m9 16 7-1" fill="none" stroke="#b7e0fa" stroke-width="1" stroke-linecap="round"/>
  </pattern>
  <clipPath id="i2-cave-mask"><path d="M325 383v-39a15 15 0 0 1 30 0v39Z"/></clipPath>
  <clipPath id="i2-under-mask"><path d="m210 425 80 36v45l-80-36Z"/></clipPath>
@@ -488,17 +443,9 @@ const island2SceneArtwork = `
  <clipPath id="i2-meadow-mask"><ellipse id="i2-meadow-radius" cx="157" cy="333" rx="0" ry="0"/></clipPath>
  <clipPath id="i2-tower-growth"><rect id="i2-tower-growth-rect" x="425" y="130" width="100" height="250"/></clipPath>
  <path id="i2-wheel-rim-shape" d="M30 0A30 30 0 1 0-30 0 30 30 0 1 0 30 0ZM24 0A24 24 0 1 0-24 0 24 24 0 1 0 24 0Z" fill-rule="evenodd"/>
- <radialGradient id="i2-skin-head" cx="30%" cy="23%" r="85%"><stop stop-color="#ffffdc"/><stop offset=".58" stop-color="#ffffad"/><stop offset="1" stop-color="#d9dd86"/></radialGradient>
- <linearGradient id="i2-skin-body" x2="95%" y2="35%"><stop stop-color="#ffffc2"/><stop offset=".65" stop-color="#f8fba7"/><stop offset="1" stop-color="#d8dd85"/></linearGradient>
- <linearGradient id="i2-wood-round" x1="15%" y1="0%" x2="85%" y2="100%"><stop stop-color="#edce98"/><stop offset=".6" stop-color="#dfbb81"/><stop offset="1" stop-color="#c59b62"/></linearGradient>
- <radialGradient id="i2-stone-cap" cx="34%" cy="22%" r="90%"><stop stop-color="#f4e3bf"/><stop offset=".7" stop-color="#e5d1a7"/><stop offset="1" stop-color="#d2bc92"/></radialGradient>
- <linearGradient id="i2-stone-wall" x2="100%" y2="0%"><stop stop-color="#e2cfa5"/><stop offset=".6" stop-color="#d6bf93"/><stop offset="1" stop-color="#b49b72"/></linearGradient>
- <radialGradient id="i2-glass-round" cx="28%" cy="22%" r="90%"><stop stop-color="#d4ffff" stop-opacity=".85"/><stop offset=".5" stop-color="#7ee4ed" stop-opacity=".75"/><stop offset="1" stop-color="#3fb0c2" stop-opacity=".95"/></radialGradient>
- <radialGradient id="i2-pot-round" cx="35%" cy="25%" r="90%"><stop stop-color="#ffd49c"/><stop offset=".55" stop-color="#dda16d"/><stop offset="1" stop-color="#b67448"/></radialGradient>
- <linearGradient id="i2-magnet-red" x1="15%" y1="5%" x2="85%" y2="95%"><stop stop-color="#eaa66d"/><stop offset=".55" stop-color="#d77e52"/><stop offset="1" stop-color="#b7603f"/></linearGradient>
- <g id="i2-magnet-solid" stroke="none">
+ <g id="i2-magnet-solid" data-material="red" stroke="none">
   <path d="M-16-6V-25Q-16-39 0-39 16-39 16-25V-6H6V-25Q6-30 0-30-6-30-6-25V-6Z" fill="#995438" transform="translate(4 -1.8)"/>
-  <path d="M-16-6V-25Q-16-39 0-39 16-39 16-25V-6H6V-25Q6-30 0-30-6-30-6-25V-6Z" fill="url(#i2-magnet-red)"/>
+  <path d="M-16-6V-25Q-16-39 0-39 16-39 16-25V-6H6V-25Q6-30 0-30-6-30-6-25V-6Z" fill="#d57f5b"/>
   <path d="M6-6V-25Q6-30 0-30L4-31.8Q10-31.8 10-26.8V-7.8Z" fill="#ac603f"/>
   <path d="M-16-14H-6V-6H-16Zm22 0H16V-6H6Z" fill="#f3f5da"/>
   <path d="m-13-28q1-7 9-7" fill="none" stroke="#f0c293" stroke-width="1.2" stroke-linecap="round"/>
@@ -536,9 +483,8 @@ const island2SceneArtwork = `
  <g class="i2-waves" stroke="#c3f6ff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"><path d="M26 ${375 + island2View.depth}h18m8 88h28m448-80h22m32-55h23M548 327h29M24 337h19"/></g>
 </g>
 <g id="i2-base-terrain" stroke="#654c30" stroke-width="1.5" stroke-linejoin="round">
- ${island2Iso.box(318, 350 + island2View.depth, 248, 248, island2View.depth, ["#b18860", "#9a774f", "#816343"])}
+ ${island2Iso.box(318, 350 + island2View.depth, 248, 248, island2View.depth, ["#d4b481", "#b38b5b", "#89633e"], true)}
  <path d="M70 350 318 238 566 350 318 462Z" fill="#25e98b" stroke="none" clip-path="url(#i2-meadow-mask)"/>
- ${island2Iso.cubeGrid()}
 </g>
 <g id="i2-cutaway" stroke="none">
  <path d="m210 425 80 36v45l-80-36Z" fill="#493c30"/>
@@ -556,11 +502,11 @@ const island2SceneArtwork = `
 </g>
 <g id="i2-middle-walls" stroke="none">
  <ellipse cx="335" cy="374" rx="43" ry="17" fill="#435132" opacity=".28" stroke="none"/>
- <path d="M294 313H374V366C374 390 294 390 294 366Z" fill="url(#i2-stone-wall)"/>
- <path d="M351 307q23 2 23 15v44l-23 11Z" fill="#8f7048" stroke="none" opacity=".14"/>
+ <path d="M294 313H374V366C374 390 294 390 294 366Z" fill="#d8c698"/>
+ <path data-art-detail="" d="M351 307q23 2 23 15v44l-23 11Z" fill="#8f7048" stroke="none" opacity=".14"/>
  <ellipse cx="334" cy="315.5" rx="40" ry="18" fill="#bfa77d"/>
- <ellipse cx="334" cy="313" rx="40" ry="18" fill="url(#i2-stone-cap)"/>
- <path d="m303 337 13-5m44-3 8 3m-13 28 11-5" fill="none" stroke="#c3ae85" stroke-width=".8"/>
+ <ellipse cx="334" cy="313" rx="40" ry="18" fill="#eee0b4"/>
+ <path data-art-detail="" d="m303 337 13-5m44-3 8 3m-13 28 11-5" fill="none" stroke="#c3ae85" stroke-width=".8"/>
 </g>
 <g id="i2-cave" stroke="none">
  <path d="M325 381v-37a15 15 0 0 1 30 0v37l-15 7Z" fill="#354d43"/>
@@ -577,7 +523,7 @@ const island2SceneArtwork = `
  <ellipse id="i2-rock-contact" fill="#435132" opacity=".28" stroke="none"/>
  <g id="i2-rock-solid" stroke="none">${Array.from({ length: 8 }, (_, i) => `<path data-rock-face="${i}"/>`).join("")}</g>
  <path id="i2-rock-outline" fill="none" stroke="none"/>
- <g id="i2-rock-cracks" fill="none" stroke="#a6af93" stroke-width=".7" opacity=".65"><path/><path/></g>
+ <g id="i2-rock-cracks" data-art-detail="" fill="none" stroke="#a6af93" stroke-width=".7" opacity=".65"><path/><path/></g>
 </g>
 <g id="i2-water" stroke="none">
  ${island2Water.source}
@@ -636,7 +582,7 @@ ${island2Plot.plants.map((_, index) => `<g id="i2-crop-${index}" stroke="none">
  <path d="m-10-7 10 4 15-7" fill="none" stroke="#a5804e" stroke-width="1"/>
 </g></g>
 <g id="i2-lily" stroke="none">
-<g id="i2-raft-ripple" fill="none" stroke="#c3eef2" stroke-width="1" opacity=".7" style="display:none"><path d="M-22 0q26 15 52 0m-45 8q18 8 37 0"/></g>
+<g id="i2-raft-ripple" data-scene-background="" fill="none" stroke="#c3eef2" stroke-width="1" opacity=".35" style="display:none"><path d="M-22 0q26 15 52 0m-45 8q18 8 37 0"/></g>
 <g id="i2-lily-body">
  <g id="i2-lily-stem">${island2Iso.strand("i2-leaf-stalk", "M4-3Q1 8 4 23", 3.6, ["#568448", "#85ac5c", "#b0cf7e"])}</g>
  <g transform="translate(4 -3) matrix(1 ${island2Iso.slope} -1 ${island2Iso.slope} 0 0)">
@@ -692,21 +638,21 @@ ${island2Plot.plants.map((_, index) => `<g id="i2-crop-${index}" stroke="none">
 </g>
 <g id="i2-tower" stroke="#3d5847" stroke-width="4" stroke-linejoin="round">
  <ellipse cx="474" cy="362" rx="35" ry="15" fill="#435132" opacity=".26" stroke="none"/>
- ${island2Iso.box(470, 360, 30, 30, 145, ["#fffbe8", "#fff5d8", "#ddd5b1"])}
+ ${island2Iso.box(470, 360, 30, 30, 145, ["#eee0b4", "#d8c698", "#ad996c"])}
  <path d="m440 285 30 13.55v15L440 300Z" fill="#e7aa85" stroke="none"/>
  <path d="m470 298.55 30-13.55v15l-30 13.55Z" fill="#be805f" stroke="none"/>
  <g transform="translate(455 366.77)"><path d="M-13 0v-28q13-17 26 0V0Z" transform="${island2Iso.face("x")}" fill="#728f7c" stroke-width="2"/></g>
  <ellipse cx="471" cy="215" rx="23" ry="10.39" fill="#ead1a0" stroke-width="2"/>
- <path d="M442 145v70m58-70v70m-29-77v68" fill="none" stroke="#687e6c" stroke-width="4"/>
+ <g data-solid="frame"><path d="M442 145v70m58-70v70m-29-77v68" fill="none" stroke="#687e6c" stroke-width="4"/>
  <ellipse cx="471" cy="145" rx="30" ry="7" fill="none" stroke="#687e6c" stroke-width="3"/>
- <path d="M454 209v4h34v-4" fill="none" stroke="#a99059" stroke-width="3"/>
+ <path d="M454 209v4h34v-4" fill="none" stroke="#a99059" stroke-width="3"/></g>
  ${island2Iso.box(472, 246, 34, 42, 6, ["#f4cb81", "#d4a465", "#b27a42"])}
  <path d="m442 246 5 13m58-13-11 13" fill="none" stroke="#a98c5d" stroke-width="3"/>
  ${island2Iso.box(445, 291, 32, 22, 6, ["#e4b979", "#c89c64", "#aa7d4d"])}
  <path d="m426 291 14 14m22-14-6 14" fill="none" stroke="#8a754f" stroke-width="2"/>
  <g stroke="#8a754f" stroke-width="2.5" fill="none"><path d="M426 282v-58m12 63.42v-58"/>
  <path d="m426 233 12 5.42m-12 5 12 5.42m-12 5 12 5.42m-12 5 12 5.42m-12 5 12 5.42"/></g>
- <g id="i2-roof" transform="translate(0 -24)"><path d="m433 169 39-27 43 27q-42 9-82 0Z" fill="#f0773b"/><path d="m472 142 43 27q-22 5-42 5Z" fill="#c7542e"/><path d="M472 142v-12l18 5-17 6" fill="#ffdc35" stroke-width="3"/></g>
+ <g id="i2-roof" data-solid="roof" transform="translate(0 -24)"><path d="m433 169 39-27 43 27q-42 9-82 0Z" fill="#e9a079"/><path d="m472 142 43 27q-22 5-42 5Z" fill="#bd775b"/><path d="M472 142v-12l18 5-17 6" fill="#ffdc35" stroke-width="3"/></g>
 </g>
 <g id="i2-gallery-rail" fill="none" stroke="#8a754f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
  <path d="M434 242v-8l34 15.35 42-18.97v8m-42 10.97v8"/>
@@ -744,21 +690,21 @@ ${island2Plot.plants.map((_, index) => `<g id="i2-crop-${index}" stroke="none">
  <ellipse id="i2-table-shadow" cy="2" rx="26" ry="10" fill="#607957" opacity=".14"/>
  <g id="i2-table-feet">${island2Iso.box(2, -8, 1.5, 1.5, 21)}${island2Iso.box(-17, -4, 1.5, 1.5, 21)}${island2Iso.box(17, 9, 1.5, 1.5, 21)}</g>
  <g id="i2-waterwheel">${island2Iso.box(-23, -10, 2, 2, 31)}${island2Iso.box(23, 11, 2, 2, 31)}</g>
- <g id="i2-tabletop" transform="translate(0 -26)">${island2Iso.disc(30, 5, "ground", "url(#i2-wood-round)", "#936435",
+ <g id="i2-tabletop" transform="translate(0 -26)">${island2Iso.disc(30, 5, "ground", "#dbac6f", "#936435",
    `<g id="i2-wheel-rotor"><g id="i2-table-rotor"><path d="M-21 8Q0 15 21 7" fill="none" stroke="#a97840" stroke-width="1" opacity=".55"/></g>
     <g id="i2-mill-rim" style="opacity:0"><use href="#i2-wheel-rim-shape" fill="#d9b47a"/>
      ${Array.from({ length: 8 }, (_, i) => `<path d="M-2.5-26H2.5V0H-2.5Z" transform="rotate(${i * 45})" fill="${i % 2 ? "#c9a46c" : "#dfbd86"}"/>`).join("")}
      <circle r="6" fill="#c49f66"/>
-    </g><circle r="3" fill="#a48451"/></g><g id="i2-wood-highlight"><path d="M-23-8Q-15-25 9-24" fill="none" stroke="#f1d8a8" stroke-width="1.5" stroke-linecap="round"/></g>`,
+    </g><circle r="3" fill="#a48451"/></g><g id="i2-wood-highlight" data-art-detail=""><path d="M-23-8Q-15-25 9-24" fill="none" stroke="#f1d8a8" stroke-width="1.5" stroke-linecap="round"/></g>`,
    '<use id="i2-mill-back-rim" href="#i2-wheel-rim-shape" fill="#a8824f" style="opacity:0"/>')}</g>
  <g id="i2-paddles" stroke="none">${Array.from({ length: 8 }, (_, i) =>
    `<g class="i2-paddle" data-blade="${i}">${"<path/>".repeat(6)}</g>`).join("")}</g>
  <g id="i2-tea" stroke="#b6ad89" stroke-width=".65"><path d="M-7-39v10q7 6 14 0v-10m0 2q10-3 6 5H7" fill="#fff9e2"/><ellipse cy="-39" rx="7" ry="3.16" fill="#d8c39c"/><path d="M-4-38q4 2 8 0M0-44q-3-4 0-7" fill="none" stroke="#fff9e2"/></g>
- <g id="i2-pottery" stroke="none"><path d="M-7-48v6q-12 3-12 10 1 7 19 7t19-7q0-7-12-10v-6Z" fill="url(#i2-pot-round)"/><ellipse cy="-48" rx="7" ry="3.5" fill="#87664b"/><path id="i2-pot-tie" d="M-11-40q11 11 22 0M0-35v10m-3-7 6-5" fill="none" stroke="#a48c59" stroke-width="2"/></g>
+ <g id="i2-pottery" stroke="none"><path d="M-7-48v6q-12 3-12 10 1 7 19 7t19-7q0-7-12-10v-6Z" fill="#e9a079"/><ellipse cy="-48" rx="7" ry="3.5" fill="#87664b"/><path id="i2-pot-tie" d="M-11-40q11 11 22 0M0-35v10m-3-7 6-5" fill="none" stroke="#a48c59" stroke-width="2"/></g>
 </g>
 <g id="i2-crate" stroke="none">
  <ellipse cy="2" rx="26" ry="10" fill="#607957" opacity=".14"/>
- <g id="i2-crate-ripple" fill="none" stroke="#e6faf1" stroke-width="2.5" stroke-linecap="round"><path d="M-32 1q-7 6 2 10m60-10q7 6-2 10m-44 0 14 4 14-4"/></g>
+ <g id="i2-crate-ripple" data-scene-background="" opacity=".35" fill="none" stroke="#e6faf1" stroke-width="2.5" stroke-linecap="round"><path d="M-32 1q-7 6 2 10m60-10q7 6-2 10m-44 0 14 4 14-4"/></g>
  <g id="i2-crate-box"><path d="M-21-26 0-17l22-9v17L0 1-21-9Z" fill="#dfb778"/><path d="M0-17V1l22-10v-17Z" fill="#bb915b"/><path d="m-14-15 7 3v2l-7-3Zm21 3 8-3v2l-8 3Z" fill="#a27e4d"/><g id="i2-saw-cuts" fill="none" stroke="#b18c57" stroke-width="1"><path d="m-15-18 3 4m5 1 3 4m11-4 3-4"/></g></g>
  <g id="i2-crate-open"><path d="m-21-26 21-10 22 10-22 9Z" fill="#8f754f"/><path d="m-20-26 20 9 21-9" fill="none" stroke="#e6c58e" stroke-width="2"/><path d="m5-24 10-4 8 6-10 4Z" fill="#d0a774"/></g>
  <g id="i2-cabin-detail"><path d="m-21-48 21-10 22 10v38L0 0-21-10Z" fill="#d8b67e"/><path d="M0-38 22-48v38L0 0Z" fill="#b48b57"/><path d="m-17-43 14 6v22l-14-6Zm22 6 12-6v22L5-15Z" fill="#827453"/><path d="m-21-48 21 10v3l-21-10Z" fill="#e7c992"/></g>
@@ -793,7 +739,7 @@ ${island2Plot.plants.map((_, index) => `<g id="i2-crop-${index}" stroke="none">
  <path id="i2-bulb" d="M-3-6v-5q-5-9 0-11 6 3 0 11" fill="#ffe38b"/>
 </g>
 <g id="i2-glass" stroke="#3d7375" stroke-width="3">
- ${island2Iso.disc(14, 5, "x", "url(#i2-glass-round)", "#2e99ae",
+ ${island2Iso.disc(14, 5, "x", "#9bdcd7", "#2e99ae",
    '<g id="i2-glass-roughness" fill="#d3e2d0" stroke="none"><path d="M-8-10q8-6 15 0v3H-8Z"/><path d="M-10-6H9v4H-10Z"/><path d="M-11-1H10v4H-11Z"/><path d="M-9 4H9v4H-9Z"/><path d="M-7 9H7q-7 7-14 0Z"/></g><g id="i2-lens-rings"><path d="M-9-8Q-5-14 2-12-2-10-5-4-7 0-9-3Z" fill="#f1ffff" opacity=".9" stroke="none"/></g>')}
  </g>
 <g id="i2-glass-stand" stroke="none">
@@ -805,7 +751,7 @@ ${island2Plot.plants.map((_, index) => `<g id="i2-crop-${index}" stroke="none">
 <ellipse id="i2-glass-shadow" rx="13" ry="5.8" fill="#607957" opacity=".16" stroke="none"/>
 <g id="i2-beam" pointer-events="none" stroke="none"><g transform="translate(471 190)"><g id="i2-beam-pivot"><path d="M0 0 147-25v58Z" fill="#ffe6a0" opacity=".35"/></g></g></g>
 <g id="i2-boat" stroke="none"><g class="i2-boat-bob">
- <ellipse cy="19" rx="44" ry="12" fill="#a0ccc4" stroke="none"/>
+ <ellipse cy="19" rx="44" ry="12" fill="#73b8f0" opacity=".3" data-material="water" stroke="none"/>
  <path d="m-45-21 61 28 23 0-14 16-57-25Z" fill="#78a9a0"/>
  <path d="m16 7 23 0-14 16-9-3Z" fill="#5b8d85"/>
  <path d="m-23-30-22 9 61 28 23 0-1-10Z" fill="#e1b779"/>

@@ -31,6 +31,30 @@ const island2Renderer = (() => {
   let stonePose = { tilt: 0, yaw: 0 };
   let stoneFrame;
   let wireShape = island2Wiring.points.map((point) => [...point]);
+  const surfaces = {
+    "i2-middle-walls": { anchor: [334, 374], footprint: [40, 40], size: 82 },
+    "i2-tower": { anchor: [470, 360], footprint: [30, 30], visualWidth: 100, size: 220 },
+    "i2-valve": { anchor: [211, 327.74], footprint: [24, 4], size: 20 },
+    "i2-tunnel-posts-1": { anchor: [227, 472], height: -54, footprint: [125, 3], size: 36 },
+    "i2-tunnel-posts-2": { anchor: [177, 530], height: -135, footprint: [50, 3], size: 34 },
+    "i2-gallery-rail": { anchor: [472, 246], height: 120, footprint: [34, 42], size: 14 },
+    "i2-scaffold": { anchor: [431, 374], footprint: [30, 8], size: 220 },
+    "i2-scaffold-short": { anchor: [420, 375], footprint: [58, 8], size: 85 },
+    "i2-scaffold-front": { anchor: [441, 373], footprint: [3, 3], size: 156 },
+    "i2-service-low": { anchor: [411, 340], height: 32, footprint: [42, 14], size: 55 },
+    "i2-service-upper": { anchor: [450, 234], height: 132, footprint: [30, 10], size: 6 },
+    "i2-drive": { anchor: [295, 418], footprint: [85, 8], size: 45 },
+    "i2-wire": { anchor: [410, 395], footprint: [125, 4], size: 190 },
+    "i2-port-rope": { anchor: [448, 374], footprint: [12, 12], size: 105 },
+    "i2-dock": { anchor: [497, 402], height: -313, footprint: [38, 36], size: 20 },
+    "i2-production": { anchor: [340, 378], footprint: [16, 16], size: 28 },
+    "i2-wheel": { footprint: [30, 30], size: 48 },
+    "i2-crate": { footprint: [38, 28], size: 65 },
+    "i2-cover": { footprint: [24, 24], size: 36 },
+    "i2-copper": { footprint: [40, 22], size: 35 },
+    "i2-generator-base": { footprint: [40, 22], size: 8 },
+    "i2-tea": { offset: [0, -26], footprint: [12, 12], size: 14 },
+  };
   const nodes = {
     farm: { point: [121, 344], plane: "front" },
     rear: { point: [340, 331], plane: "ground-back" },
@@ -51,10 +75,10 @@ const island2Renderer = (() => {
     terrace: { point: [282, 327], plane: "terrace" },
     spring: { point: [221, 344], plane: "terrace" },
     behind: { point: [237, 283], plane: "ground-back" },
-    summit: { point: [439, 286], plane: "peak" },
-    balcony: { point: [435, 288], plane: "peak" },
-    lantern: { point: [488, 212], plane: "gallery" },
-    upperLoad: { point: [437, 244], plane: "gallery" },
+    summit: { point: [439, 286], height: 75, plane: "peak" },
+    balcony: { point: [435, 288], height: 75, plane: "peak" },
+    lantern: { point: [488, 212], height: 145, plane: "gallery" },
+    upperLoad: { point: [437, 244], height: 120, plane: "gallery" },
     tunnel: { point: [238, 480], height: -54, plane: "underground" },
     passage: { ...island2Terrain.upperPath.at(-1), plane: "underground", tunnelStage: 1 },
     cellar: { ...island2Terrain.lowerPath.at(-1), plane: "underground", tunnelStage: 2 },
@@ -126,11 +150,6 @@ const island2Renderer = (() => {
       ry: 12 * island2ActorScale * island2Iso.slope, fill: "#486b53", opacity: ".2" }));
     const figure = svg("g", { transform: `scale(${island2ActorScale} ${island2ActorScaleY})` });
     const facing = svg("g", { class: "i2-facing" });
-    for (const material of ["head", "body"]) {
-      const gradient = document.getElementById(`i2-skin-${material}`).cloneNode(true);
-      gradient.id = `i2-skin-${material}-${role}`;
-      document.querySelector("#island2-art svg defs").append(gradient);
-    }
     const body = svg("g", { class: "i2-body", stroke: "#9da571", "stroke-width": "1", "stroke-linecap": "round", "stroke-linejoin": "round" });
     const limb = (name, d, back = false) => [
       svg("path", { class: name, d, stroke: "#a8ae78", "stroke-width": "7.2", fill: "none" }),
@@ -140,9 +159,9 @@ const island2Renderer = (() => {
     body.append(...limb("i2-arm-back", "M-6-32Q-13-25-12-19", true));
     body.append(...limb("i2-leg-front", "M4-12Q5-7 7-2"));
     body.append(...limb("i2-arm-front", "M6-32Q12-25 12-18"));
-    body.append(svg("path", { d: "M-9-34Q0-39 9-34q5 9 1 17-2 7-10 7t-10-7q-4-9 1-17Z", fill: `url(#i2-skin-body-${role})` }));
+    body.append(svg("path", { d: "M-9-34Q0-39 9-34q5 9 1 17-2 7-10 7t-10-7q-4-9 1-17Z", fill: "#ffff99" }));
     const head = svg("g", { class: "i2-head" });
-    head.append(svg("circle", { cy: -45, r: 15, fill: `url(#i2-skin-head-${role})` }));
+    head.append(svg("circle", { cy: -45, r: 15, fill: "#ffff99" }));
     const palm = (side, x, y) => svg("circle", { class: `i2-palm-${side}`, cx: x, cy: y, r: 3.8, fill: "#ffffad" });
     const hand = svg("g", { class: "i2-hand" });
     const tool = svg("g", { class: "i2-task-prop", stroke: "#b69c6b", "stroke-width": "1", "stroke-linejoin": "round" });
@@ -164,11 +183,6 @@ const island2Renderer = (() => {
     if (!node) throw new Error(`Brak elementu sceny: ${id}`);
     const entity = { id, node, plane, point: [...point], depth, direction: 1, pose: "idle",
       height: 0, heading: [1, island2Iso.slope], initial: { plane, point: [...point], depth } };
-    if (id.startsWith("i2-person-")) {
-      const role = id.slice("i2-person-".length);
-      entity.lighting = { head: document.getElementById(`i2-skin-head-${role}`),
-        body: document.getElementById(`i2-skin-body-${role}`) };
-    }
     entities.set(id, entity);
     node.dataset.plane = plane;
     layers.get(plane).append(node);
@@ -176,12 +190,16 @@ const island2Renderer = (() => {
   }
 
   function setPlane(entity, plane) {
-    if (entity.id.startsWith("i2-person-")) entity.height = plane === "gallery" ? 175
-      : plane === "peak" ? 88 : plane === "underground" ? -70 : plane === "dock" ? 19 - island2View.depth : 0;
+    if (entity.id.startsWith("i2-person-")) entity.height = planeHeight(plane, entity.point);
     if (plane === entity.plane) return;
     entity.plane = plane;
     entity.node.dataset.plane = plane;
     layers.get(plane).append(entity.node);
+  }
+  function planeHeight(plane, point) {
+    return plane === "gallery" ? 120 + Math.min(1, Math.max(0, (244 - point[1]) / 32)) * 25
+      : plane === "peak" ? 75 : plane === "underground" ? -70 : plane === "dock" ? 19 - island2View.depth
+        : plane === "sea-front" || plane === "sea-back" ? -island2View.depth : 0;
   }
 
   function place(entity, point) {
@@ -257,6 +275,7 @@ const island2Renderer = (() => {
       const to = chain[index];
       const [a, , points, mode = "walk"] = edges.find(([a, b]) => a === from && b === to || a === to && b === from);
       const waypoints = a === from ? points : [...points].reverse();
+      const startIndex = result.length - 1;
       for (const point of waypoints) result.push({ point,
         plane: mode === "climb" ? "front" : mode === "crawl" ? "underground"
           : mode === "around" ? point[1] > 335 ? "front" : "ground-back" : nodes[from].plane, mode });
@@ -270,10 +289,21 @@ const island2Renderer = (() => {
           if (!["dock", "shore"].includes(to) || step !== result.at(-1)) step.plane = plane;
         }
       }
+      const segment = result.slice(startIndex);
+      const lengths = segment.slice(1).map((step, i) => Math.hypot(step.point[0] - segment[i].point[0], step.point[1] - segment[i].point[1]));
+      const total = lengths.reduce((sum, length) => sum + length, 0);
+      const startHeight = nodes[from].height ?? planeHeight(nodes[from].plane, nodes[from].point);
+      const endHeight = nodes[to].height ?? planeHeight(nodes[to].plane, nodes[to].point);
+      let travelled = 0;
+      segment.forEach((step, i) => {
+        travelled += i ? lengths[i - 1] : 0;
+        if (step.height === undefined) step.height = startHeight + (endHeight - startHeight) * travelled / Math.max(1, total);
+      });
     }
     if (Math.hypot(result.at(-1).point[0] - destination[0], result.at(-1).point[1] - destination[1]) > 2) {
       result.push({ point: destination, plane: nodes[end].plane, mode: "walk" });
     }
+    result.forEach((step) => { if (step.height === undefined) step.height = planeHeight(step.plane, step.point); });
     return result;
   }
 
@@ -383,22 +413,16 @@ const island2Renderer = (() => {
       (mode === "dig" || mode === "channel") && !holdsShovel ? "" : "none");
     entity.node.querySelector(".i2-dig-tool").setAttribute("transform", mode === "channel" && entity.direction === 1 ? "scale(-1 1)" : "");
     syncPalms(entity);
-    lightPerson(entity, body);
+    alignHandLoad(entity, body);
   }
 
-  function lightPerson(entity, body) {
+  function alignHandLoad(entity, body) {
+    const parcel = entity.node.querySelector("#i2-parcel");
+    if (!parcel) return;
     const matrix = new DOMMatrix().scaleSelf(1, 1 / island2View.scaleY).scaleSelf(entity.direction, 1)
       .multiplySelf(body.transform.baseVal.consolidate().matrix);
-    const parcel = entity.node.querySelector("#i2-parcel");
-    if (parcel) {
-      const inverse = matrix.inverse();
-      parcel.setAttribute("transform", `translate(2 2) matrix(${inverse.a * .65} ${inverse.b * .65} ${inverse.c * .65} ${inverse.d * .65} 0 0)`);
-    }
-    const signature = [matrix.a, matrix.b, matrix.c, matrix.d].join(",");
-    if (entity.lightPose === signature) return;
-    entity.lightPose = signature;
-    island2Lighting.paint(entity.lighting.head, matrix, 30, 30);
-    island2Lighting.paint(entity.lighting.body, matrix, 22, 28);
+    const inverse = matrix.inverse();
+    parcel.setAttribute("transform", `translate(2 2) matrix(${inverse.a * .65} ${inverse.b * .65} ${inverse.c * .65} ${inverse.d * .65} 0 0)`);
   }
 
   function setPalm(entity, side, point) {
@@ -681,9 +705,6 @@ const island2Renderer = (() => {
     document.getElementById("i2-table-rotor").style.opacity = String(1 - opening);
     document.getElementById("i2-wood-highlight").style.opacity = String(1 - .7 * opening);
     document.getElementById("i2-table-shadow").style.display = amount < .5 ? "" : "none";
-    const faceMatrix = solid.querySelector("[data-iso-face]").transform.baseVal.consolidate().matrix;
-    island2Lighting.paint(document.getElementById("i2-wood-round"), faceMatrix, 60, 60);
-    island2Lighting.reflection(document.getElementById("i2-wood-highlight"), faceMatrix);
     document.getElementById("i2-table-feet").setAttribute("transform", `translate(0 -23) scale(1 ${Math.max(.02, 1 - amount)}) translate(0 23)`);
     document.getElementById("i2-waterwheel").setAttribute("transform", `scale(1 ${Math.max(.01, amount)})`);
     solid.dataset.isoPlane = amount > .5 ? "x" : "ground";
@@ -691,7 +712,6 @@ const island2Renderer = (() => {
     drawPaddles();
     if (pottery) {
       document.getElementById("i2-pottery").setAttribute("transform", "translate(0 -26) scale(1 1) translate(0 26)");
-      island2Lighting.paint(document.getElementById("i2-pot-round"), new DOMMatrix(), 38, 23);
     }
   }
 
@@ -716,13 +736,13 @@ const island2Renderer = (() => {
       polygons.forEach((polygon, i) => {
         const node = paddle.children[i];
         node.setAttribute("d", `M${polygon.map((p) => p.join(" ")).join("L")}Z`);
-        let fill = i === 5 ? "#d9b47a" : "#a17e4f";
+        let fill = SceneStyle.palettes.wood[i === 5 ? 1 : 0];
         if (i > 0 && i < 5) {
           const a = points[i - 1], b = points[i % 4];
           const u = b[0] - a[0], z = -(b[1] - a[1] - u * island2Iso.slope);
           const length = Math.hypot(u, z);
           const light = island2Lighting.intensity([-z / length, 0, u / length]);
-          fill = `rgb(${[150, 116, 74].map((n, axis) => Math.round(n + [64, 68, 58][axis] * light)).join(" ")})`;
+          fill = SceneStyle.face("wood", light);
         }
         node.setAttribute("fill", fill);
       });
@@ -769,11 +789,13 @@ const island2Renderer = (() => {
       floor.unshift({ point: [...worker.point], height: worker.height });
     }
     const group = document.getElementById(`i2-${port ? "port" : "tunnel"}-stage-${stage}`);
+    const front = port ? undefined : document.getElementById(`i2-tunnel-posts-${stage}`);
     const mask = document.querySelector(`#i2-${port ? "port" : "tunnel"}-work-mask path`);
     const points = floor.map(({ point }) => point);
     const lengths = points.slice(1).map((point, index) => Math.hypot(point[0] - points[index][0], point[1] - points[index][1]));
     const total = lengths.reduce((sum, length) => sum + length, 0);
     group.setAttribute("clip-path", `url(#i2-${port ? "port" : "tunnel"}-work-mask)`);
+    front?.setAttribute("clip-path", "url(#i2-tunnel-work-mask)");
     perform("gardener", points, duration, "channel", 0, 1, port ? "front" : "underground", "idle",
       floor.map(({ height }) => height));
     const clods = document.getElementById("i2-cliff-clods");
@@ -802,6 +824,7 @@ const island2Renderer = (() => {
       });
       if (t === 1) {
         group.removeAttribute("clip-path");
+        front?.removeAttribute("clip-path");
         clods.style.display = "none";
       }
     });
@@ -1013,8 +1036,6 @@ const island2Renderer = (() => {
         const height = .12 + .88 * smooth(t);
         document.getElementById("i2-pottery").style.display = "";
         document.getElementById("i2-pottery").setAttribute("transform", `translate(0 -26) scale(1 ${height}) translate(0 26)`);
-        island2Lighting.paint(document.getElementById("i2-pot-round"),
-          document.getElementById("i2-pottery").transform.baseVal.consolidate().matrix, 38, 23);
         document.getElementById("i2-clay").style.opacity = String(1 - smooth(t));
         document.getElementById("i2-pottery").style.opacity = String(smooth(t));
         tableAngle = fromTable - t * 270;
@@ -1083,7 +1104,72 @@ const island2Renderer = (() => {
   }
 
   function sort() {
+    const records = new Map([...entities.values()].map((entity) => {
+      const fixed = surfaces[entity.id], offset = fixed?.anchor || fixed?.offset || [0, entity.contactHeight || 0];
+      let anchor = entity.point.map((n, i) => n + offset[i]);
+      if (!fixed && entity.point.every((n) => n === 0) && !entity.id.startsWith("i2-contact-")) {
+        const bounds = entity.node.getBBox();
+        anchor = [bounds.x + bounds.width / 2, entity.initial.depth ?? bounds.y + bounds.height];
+      }
+      let height = fixed?.height ?? entity.height;
+      if (["sea-front", "sea-back", "dock"].includes(entity.plane) && !fixed?.height) height = -island2View.depth;
+      if (entity.plane === "optics" && ["i2-glass", "i2-lamp"].includes(entity.id)) height = 360 - anchor[1];
+      if (entity.id === "i2-fish") height = -10 + island2Layout.fish[1] - entity.point[1];
+      const role = entity.id.startsWith("i2-contact-") ? entity.id.slice(11) : undefined;
+      if (role) {
+        const owner = entities.get(`i2-person-${role}`); anchor = [...owner.point]; height = owner.height;
+      }
+      const size = entity.id === "i2-cover" && context?.story.stoneFlat ? island2Stone.thickness
+        : fixed?.size || (entity.id.startsWith("i2-person-") ? 36 : 24);
+      return [entity.id, { id: entity.id, node: entity.node, anchor, height, size,
+        footprint: fixed?.footprint || (entity.id.startsWith("i2-person-") ? [8, 8] : [16, 16]),
+        visualWidth: fixed?.visualWidth, after: [] }];
+    }));
+    for (const [id, link] of followers) {
+      const item = records.get(id), target = records.get(link.target);
+      if (!item || !target) continue;
+      if (link.hand || id.startsWith("i2-person-")) {
+        item.height = target.height + target.anchor[1] - item.anchor[1];
+      }
+      if ((link.depthBias ?? 1) < 0) target.after.push(id);
+      else item.after.push(link.target);
+      if (link.support) item.after.push(link.support);
+      if (link.surface) item.after.push(link.target);
+      if (link.hand && ["i2-tea", "i2-clay"].includes(id) && nearTable(entities.get(id))) item.after.push("i2-wheel");
+    }
+    const front = records.get("i2-cabin-front");
+    if (context && !context.story.lilyMoved && !journeys.has("i2-fish")) records.get("i2-lily").after.push("i2-fish");
+    if (entities.get("i2-glass").node.parentNode === layers.get("optics") &&
+        entities.get("i2-lamp").node.parentNode === layers.get("optics")) records.get("i2-glass").after.push("i2-lamp");
+    for (const [id, link] of followers) {
+      if (link.target === "i2-crate" && !["i2-cabin-front", "i2-crate-lid"].includes(id)) front.after.push(id);
+    }
+    for (const entity of entities.values()) {
+      const record = records.get(entity.id);
+      if (entity.id.startsWith("i2-person-") && ["peak", "gallery"].includes(entity.plane)) {
+        record.after.push("i2-tower", "i2-service-low");
+        if (entity.plane === "gallery") record.after.push("i2-service-upper");
+        if (entity.point[1] >= 232) records.get("i2-gallery-rail").after.push(entity.id);
+      }
+      if (entity.id.startsWith("i2-contact-")) {
+        const role = entity.id.slice(11), owner = entities.get(`i2-person-${role}`);
+        record.height = records.get(owner.id).height;
+        record.after.push(owner.id);
+        if (context?.story.wireHeld === role) record.after.push("i2-wire");
+        for (const [id, link] of followers) if (link.hand && link.target === owner.id) record.after.push(id);
+        if (owner.workGrip) {
+          const surfaces = { "i2-tabletop": "i2-wheel", "i2-pottery": "i2-wheel", "i2-generator": "i2-copper",
+            "i2-wire-lead": "i2-wire", "i2-valve-cord": "i2-valve" };
+          record.after.push(surfaces[owner.workGrip.prop] || owner.workGrip.prop);
+        }
+      }
+      entity.node.dataset.sceneHeight = record.height;
+    }
     for (const layer of new Set(layers.values())) {
+      if (layer !== layers.get("floor") && layer !== layers.get("base") && layer !== layers.get("background")) {
+        SceneDepth.sort(layer, [...records.values()], island2Iso.slope);
+        continue;
+      }
       const sorted = [...entities.values()].filter((entity) => entity.node.parentNode === layer)
         .sort((a, b) => depth(a) - depth(b) || a.id.localeCompare(b.id));
       for (let index = 0; index < sorted.length; index++) {
@@ -1304,12 +1390,9 @@ const island2Renderer = (() => {
         entity.direction = journey.facing || (b[0] < a[0] ? -1 : 1);
         const length = Math.hypot(b[0] - a[0], (b[1] - a[1]) * island2View.scaleY) || 1;
         entity.heading = [(b[0] - a[0]) / length, (b[1] - a[1]) * island2View.scaleY / length];
-        entity.height = step.mode === "climb" ? step.plane === "dock" ? Math.min(0, island2Layout.cliffTop[1] - entity.point[1])
-          : Math.max(0, (step.plane === "gallery" ? 404 : 374) - entity.point[1])
-          : entity.plane === "gallery" ? 175 : entity.plane === "peak" ? 88 : entity.plane === "underground" ? -70 : entity.plane === "dock" ? 19 - island2View.depth : 0;
-        if (journey.path[index].height !== undefined || step.height !== undefined) {
-          entity.height = (journey.path[index].height || 0) * (1 - fraction) + (step.height || 0) * fraction;
-        }
+        const fromHeight = journey.path[index].height ?? planeHeight(journey.path[index].plane, a);
+        const toHeight = step.height ?? planeHeight(step.plane, b);
+        entity.height = fromHeight + (toHeight - fromHeight) * fraction;
         const gait = step.mode === "climb" ? "climb" : step.mode === "crawl" ? "crawl" : journey.gait || "walk";
         const acting = acts.get(id);
         if (acting && now >= acting.start && (now < acting.start + acting.duration || holdsContact(id))) {
@@ -1420,10 +1503,10 @@ const island2Renderer = (() => {
 
   function mount() {
     const root = document.querySelector("#island2-art > svg");
-    for (const name of ["background", "sea-back", "base", "floor", "underground", "world", "cave", "optics", "sea-front"]) {
+    for (const name of ["background", "sea-back", "base", "floor", "underground", "underground-front", "world", "cave", "optics", "sea-front"]) {
       const layer = svg("g", { id: `i2-layer-${name}` });
       if (name === "cave") layer.setAttribute("clip-path", "url(#i2-cave-mask)");
-      if (name === "underground") layer.setAttribute("clip-path", "url(#i2-under-mask)");
+      if (name.startsWith("underground")) layer.setAttribute("clip-path", "url(#i2-under-mask)");
       layers.set(name, layer);
       root.append(layer);
     }
@@ -1433,6 +1516,8 @@ const island2Renderer = (() => {
       ["i2-background", "background", [0, 0], -1000], ["i2-base-terrain", "base", [0, 0], -1000],
       ["i2-cutaway", "base", [0, 0], 1], ["i2-magnet", "underground", [254, 485], 486],
       ["i2-port-stairs", "base", [0, 0], 2], ["i2-tunnels", "base", [0, 0], 3],
+      ["i2-tunnel-posts-1", "underground-front", [0, 0], 1],
+      ["i2-tunnel-posts-2", "underground-front", [0, 0], 2],
       ["i2-shovel", "front", island2Work.shovelRest, 350], ["i2-clay", "front", island2Work.clayBank, 340],
       ["i2-clay-bank", "floor", island2Work.clayBank, 341],
       ["i2-field-clods", "front", [0, 0], 360], ["i2-cliff-clods", "front", [0, 0], 520],
@@ -1440,6 +1525,7 @@ const island2Renderer = (() => {
       ["i2-door-knock", "front", [0, 0], 391],
       ["i2-middle-walls", "walls", [0, 0], 382], ["i2-cave", "walls", [0, 0], 1], ["i2-cover", "front", island2Layout.coverHome],
       ["i2-water", "floor", [0, 0], 340],
+      ["i2-valve", "front", [0, 0], 328],
       ["i2-tower", "peak", [0, 0], 374], ["i2-lamp", "front", island2Layout.lampRest], ["i2-glass", "front", island2Layout.glassRest],
       ["i2-gallery-rail", "front", [0, 0], 430],
       ["i2-tea", "front", island2Layout.wheelRest, 401],
@@ -1496,10 +1582,6 @@ const island2Renderer = (() => {
     document.getElementById("i2-reaction").setAttribute("transform", "translate(0 -77)");
     upgradeLayer = svg("g", { id: "i2-upgrade-effects", "pointer-events": "none" });
     root.append(upgradeLayer);
-    for (const [id, width, height] of [["i2-stone-cap", 80, 36], ["i2-stone-wall", 80, 86],
-      ["i2-magnet-red", 36, 35], ["i2-pot-round", 38, 23]]) {
-      island2Lighting.paint(document.getElementById(id), new DOMMatrix(), width, height);
-    }
     for (const entity of entities.values()) place(entity, entity.point);
     const across = island2Layout.copper[0] - 20 - 242;
     const pulley = [across / .9, island2Layout.copper[1] - 9 - (387 - 5 * island2Iso.slope) - across * island2Iso.slope];
@@ -1520,6 +1602,18 @@ const island2Renderer = (() => {
     follow("i2-crate-lid", "i2-crate", [0, 0], { depthBias: 2 });
     follow("i2-cabin-front", "i2-crate", [0, 0], { depthBias: 3 });
     follow("i2-tea", "i2-wheel", [0, 0], { depthBias: 1 });
+    entities.get("i2-background").node.dataset.sceneBackground = "";
+    entities.get("i2-middle-walls").node.dataset.material = "stone";
+    entities.get("i2-cave").node.dataset.material = "interior";
+    entities.get("i2-tower").node.dataset.material = "stone";
+    entities.get("i2-tower").node.dataset.sceneAssembly = "";
+    entities.get("i2-cutaway").node.dataset.material = "interior";
+    entities.get("i2-tunnels").node.dataset.material = "interior";
+    entities.get("i2-outfall").node.dataset.sceneTerrain = "";
+    const terrain = [...entities.values()].filter((entity) => ["base", "floor"].includes(entity.plane)).map((entity) => entity.node);
+    const objects = [...entities.values()].filter((entity) => !["background", "base", "floor", "optics"].includes(entity.plane))
+      .map((entity) => entity.node);
+    SceneStyle.apply(root, { objects, terrain, scaleY: island2View.scaleY });
     sort();
   }
 
@@ -1591,8 +1685,10 @@ const island2Renderer = (() => {
       const owner = entities.get(`i2-person-${carrier}`);
       owner.node.querySelector(".i2-hand").append(node);
       node.setAttribute("transform", "translate(2 2) scale(.65)");
-      lightPerson(owner, owner.node.querySelector(".i2-body"));
+      alignHandLoad(owner, owner.node.querySelector(".i2-body"));
     } else register("i2-parcel", "front", [0, 0], 376);
+    SceneStyle.apply(document.querySelector("#island2-art > svg"),
+      { objects: [node], terrain: [], scaleY: island2View.scaleY, scope: node });
   }
 
   function clear(keepUpgrades = false) {
@@ -1644,9 +1740,6 @@ const island2Renderer = (() => {
     const entity = entities.get(id);
     entity.contactHeight = 5 + 9 * amount;
     place(entity, entity.point);
-    const matrix = solid.querySelector("[data-iso-face]").transform.baseVal.consolidate().matrix;
-    island2Lighting.paint(document.getElementById("i2-glass-round"), matrix, 28, 28);
-    island2Lighting.reflection(document.getElementById("i2-lens-rings"), matrix);
   }
 
   function turnGlass(plane, duration = 550) {

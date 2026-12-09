@@ -44,8 +44,9 @@ h1:focus { outline: none; }
 .chapter-state { color: var(--green-dark); font-weight: 700 !important; }
 .chapter-button:disabled .chapter-state { color: #6d7864; }
 .practice, .games { margin-top: 26px; padding: 16px; border: 1px solid #dfe7d2; border-radius: 16px; text-align: left; }
-.practice summary, .games > summary { cursor: pointer; font-size: 13px; font-weight: 750; line-height: 1.6; }
+.practice summary { cursor: pointer; font-size: 13px; font-weight: 750; line-height: 1.6; }
 .games > .game-entry { margin: 16px 0 0; padding: 14px; }
+.games > .game-entry:first-child { margin-top: 0; }
 .practice p { color: var(--muted); font-size: 12px; line-height: 1.6; }
 .welcome .invention-art { width: 130px; height: 130px; margin: 12px auto; }
 .welcome { padding-top: 8px; }
@@ -56,6 +57,8 @@ main { flex: 1; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 .topic-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #dfe7d2; border-radius: 30px; padding: 8px 12px; color: #526647; font-size: 10px; font-weight: 750; letter-spacing: 1px; }
 .topic-pill span { color: var(--green); font-size: 14px; }
 .invention-art { position: relative; width: 210px; height: 210px; margin: 24px auto 16px; }
+#secret-bulb { display: block; padding: 0; border: 0; background: transparent; color: inherit; appearance: none; cursor: default; user-select: none; }
+#secret-bulb svg { display: block; }
 .invention-art svg { width: 100%; height: 100%; }
 .art-spark { position: absolute; color: var(--green); font-size: 25px; }
 .spark-one { left: 0; top: 28px; }
@@ -231,11 +234,6 @@ footer { padding: 28px 0 max(20px, env(safe-area-inset-bottom)); text-align: cen
 #island2:has(#island2-results:not([hidden])) .island2-scene { position: relative; }
 #island2-art { position: relative; aspect-ratio: 640 / 599.4; }
 #island2-art > svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-#island2-art [stroke="#3d5847"], #island2-art [stroke="#514f3e"], #island2-art [stroke="#3d5347"], #island2-art [stroke="#63593f"], #island2-art [stroke="#65563e"] { stroke: #383d30; }
-#island2-art [stroke-width="4"], #island2-art [stroke-width="3.5"] { stroke-width: 1.8px; }
-#island2-art [stroke-width="3"] { stroke-width: 1.6px; }
-#island2-art [stroke-width="2.5"] { stroke-width: 1.5px; }
-#island2-art #i2-wood-highlight path { stroke-width: 2.5px; }
 #island2-art #i2-upgrade-effects [stroke-width="4"] { stroke-width: 2.5px; }
 .app:has(#island2:not([hidden])) .header { padding: 6px 0 2px; }
 .app:has(#island2:not([hidden])) .brand { font-size: 23px; }
